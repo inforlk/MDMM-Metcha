@@ -2,7 +2,8 @@
 body { background-color: #1d1f23; color: #c9cac5; }
 .mdChassis, .mmChassis { background-color: #1d1f23; border-color: #0c0d0f; }
 .elektronAluminumPanel { decorator: horizontal-gradient(#ffffff0a #00000018); }
-.elektronPanelGroove { box-shadow: #ffffff14 1dp 1dp 0dp 0dp, #00000060 -1dp -1dp 0dp 0dp; }
+/* Black lines alone: with a shadow this faint, the software renderer sometimes drew neither. */
+.elektronPanelGroove { box-shadow: none; }
 
 .elektronPanelLabel, .elektronMiniLabel, .elektronStatusLabel, .elektronScalePageLabel { color: #c9cac5; }
 .elektronActionLabel, .elektronPanel .elektronActionLabel { color: #a9aeb6; }

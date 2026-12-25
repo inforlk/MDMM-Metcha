@@ -702,3 +702,6 @@
 	width: 62%;
 	font-size: 11dp;
 }
+
+/* So are the menus. */
+.menubox { font-size: 11dp; }

@@ -14,16 +14,16 @@ namespace mdJucePlugin
 			return {{"mmSfx60", "mmSfx60.rml", "", {"mmKnob.png",
 				"mmKnobAtlas.png", "mmKnobs.rcss", "mmScrew.png",
 				"mmBankLed.png", "mmBankLedLit.png", "mmSfx60.rcss",
-				"mmSfx60.rml"}},
+				"mmSfx60.rml"}, "Light"},
 				{"mmDark", "mmDark.rml", "", {"mmKnob.png",
 				"mmKnobAtlas.png", "mmKnobs.rcss", "mmScrew.png",
 				"mmBankLed.png", "mmBankLedLit.png", "mmSfx60.rcss",
-				"mmDark.rcss", "mmDark.rml"}}};
+				"mmDark.rcss", "darkDialogs.rcss", "mmDark.rml"}, "Dark"}};
 		}
 
 		return {{"mdDefault", "mdDefault.rml", "", {"mdDefault.rcss", "mdDefault.rml",
-			"mdKnobLineFree.png", "mdKnobs.rcss", "mdScrew.png", "mdSoundWheel.png"}},
-			{"mdDark", "mdDark.rml", "", {"mdDefault.rcss", "mdDark.rcss", "mdDark.rml",
-			"mdKnobLineFree.png", "mdKnobs.rcss", "mdScrew.png", "mdSoundWheel.png"}}};
+			"mdKnobLineFree.png", "mdKnobs.rcss", "mdScrew.png", "mdSoundWheel.png"}, "Light"},
+			{"mdDark", "mdDark.rml", "", {"mdDefault.rcss", "mdDark.rcss", "darkDialogs.rcss", "mdDark.rml",
+			"mdKnobLineFree.png", "mdKnobs.rcss", "mdScrew.png", "mdSoundWheel.png"}, "Dark"}};
 	}
 }

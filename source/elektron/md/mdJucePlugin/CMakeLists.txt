@@ -15,7 +15,7 @@ endif()
 add_compile_definitions(MDMM_DIAGNOSTICS_REVISION="${MDMM_DIAGNOSTICS_REVISION}")
 
 # Shown in the settings, to tell this fork from the original plug-ins.
-set(MDMM_FORK_VERSION "1.0.0")
+set(MDMM_FORK_VERSION "1.1.0")
 add_compile_definitions(MDMM_FORK_VERSION="${MDMM_FORK_VERSION}")
 
 set(SOURCES
@@ -77,7 +77,7 @@ file(GLOB MM_SKIN_ASSETS CONFIGURE_DEPENDS
 	"skins/mmSfx60/*.png" "skins/mmSfx60/*.rml" "skins/mmSfx60/*.rcss"
 	"skins/mmSfx60/*.ttf" "skins/mmSfx60/*.lua")
 
-# The dark panels are the light ones with one more stylesheet, so they cannot drift apart.
+# The dark panels are the light ones with their own stylesheets on top, so they cannot drift apart.
 function(createDarkSkin _source _name _outVar)
 	set(input "${CMAKE_CURRENT_SOURCE_DIR}/skins/${_source}/${_source}.rml")
 	set(output "${CMAKE_CURRENT_BINARY_DIR}/skins/${_name}.rml")
@@ -88,9 +88,9 @@ function(createDarkSkin _source _name _outVar)
 	if(position EQUAL -1)
 		message(FATAL_ERROR "${input} has no place for the dark stylesheet")
 	endif()
-	string(REPLACE "${anchor}" "${anchor}\n\t\t<link type=\"text/rcss\" href=\"${_name}.rcss\"/>" rml "${rml}")
+	string(REPLACE "${anchor}" "${anchor}\n\t\t<link type=\"text/rcss\" href=\"darkDialogs.rcss\"/>\n\t\t<link type=\"text/rcss\" href=\"${_name}.rcss\"/>" rml "${rml}")
 	file(GENERATE OUTPUT "${output}" CONTENT "${rml}")
-	set(${_outVar} "${output}" "skins/${_name}/${_name}.rcss" PARENT_SCOPE)
+	set(${_outVar} "${output}" "skins/${_name}/${_name}.rcss" "skins/darkDialogs.rcss" PARENT_SCOPE)
 endfunction()
 createDarkSkin(mdDefault mdDark MD_DARK_ASSETS)
 createDarkSkin(mmSfx60 mmDark MM_DARK_ASSETS)
@@ -112,6 +112,28 @@ endif()
 
 createJucePlugin(mdJucePlugin "Gearmulator MD" TRUE "Tmdr" mdJucePlugin_BinaryData mdLib)
 createJucePlugin(mmJucePlugin "Gearmulator MM" TRUE "Tmno" mmJucePlugin_BinaryData mdLib)
+
+# Hosts list this fork under its own name. They find a plug-in in a project by its IDs, which stay the same, as do the
+# file names. The standalone keeps the old name, as it names the file with its settings and memory.
+function(setHostName _target _name)
+	get_target_property(definitions ${_target} INTERFACE_COMPILE_DEFINITIONS)
+	set(name "$<TARGET_PROPERTY:${_target},JUCE_PLUGIN_NAME>")
+	# JUCE exports the name twice: here, and with the target's own definitions but for those that match a filter.
+	foreach(expected "JucePlugin_Name=\"${name}\"" ",EXCLUDE,JucePlugin_Build_|")
+		string(FIND "${definitions}" "${expected}" position)
+		if(position EQUAL -1)
+			message(FATAL_ERROR "${_target} does not export its name as expected")
+		endif()
+	endforeach()
+	string(REPLACE ",EXCLUDE,JucePlugin_Build_|" ",EXCLUDE,JucePlugin_Name|JucePlugin_Build_|"
+		definitions "${definitions}")
+	string(REPLACE "JucePlugin_Name=\"${name}\""
+		"JucePlugin_Name=\"$<IF:$<STREQUAL:$<TARGET_PROPERTY:JUCE_TARGET_KIND_STRING>,App>,${name},${_name}>\""
+		definitions "${definitions}")
+	set_target_properties(${_target} PROPERTIES INTERFACE_COMPILE_DEFINITIONS "${definitions}")
+endfunction()
+setHostName(mdJucePlugin "MDMM-Metcha Machinedrum")
+setHostName(mmJucePlugin "MDMM-Metcha Monomachine")
 
 # MD/MM expose an optional stereo input to plug-in hosts. Starting the
 # standalone with that input active makes CoreAudio combine the built-in input

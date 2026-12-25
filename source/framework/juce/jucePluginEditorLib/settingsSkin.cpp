@@ -161,7 +161,7 @@ namespace jucePluginEditorLib
 				entry = newSkinEntry();
 
 			auto* label = juceRmlUi::helper::findChild(entry, "lbName");
-			label->SetInnerRML(Rml::StringUtilities::EncodeRml(skin.displayName));
+			label->SetInnerRML(Rml::StringUtilities::EncodeRml(skin.label.empty() ? skin.displayName : skin.label));
 			auto* type = juceRmlUi::helper::findChild(entry, "lbType");
 
 			auto isEmbedded = skin.folder.empty();

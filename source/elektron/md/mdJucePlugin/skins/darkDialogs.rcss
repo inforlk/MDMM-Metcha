@@ -1,0 +1,22 @@
+/* Menus, message boxes and settings over the dark panels: the greys of the panel. Colours only. */
+.dialogbox { background-color: #26282c; border-color: #5c6067; }
+.menuitem { color: #e4e5e0; }
+.menuitem:hover, .menuitem:active { background-color: #4c5159; }
+.menuitem:hover:disabled { background-color: transparent; }
+.menuitem:disabled { color: #7b818a; }
+.menuitem:separator { background-color: #4c5159; }
+.menuitem:hover:separator { background-color: #4c5159; }
+
+combo { background-color: #1d1f23; border-color: #5c6067; }
+.button { background-color: #3a3e44; border-color: #7b818a40; }
+.button:hover { background-color: #50555c; }
+.button:active { background-color: #5c6067; }
+.tus-tooltip { background-color: #1d1f23f2; border-color: #5c6067; }
+
+.settings-root.dialogbox { color: #e4e5e0; background-color: #26282c; border-color: #5c6067; }
+.settings-pagecontainer { background-color: #26282c; }
+.settings-categories { background-color: #1d1f23; border-right-color: #3a3e44; }
+.settings-header { border-bottom-color: #3a3e44; }
+.settings-advanced-toggle { background-color: #1d1f23; border-top-color: #3a3e44; }
+.settings-page h1 { background-color: #1d1f23; }
+.settings-root .settings-category-button:checked { background-color: #4c5159; border-color: #a9aeb6; }

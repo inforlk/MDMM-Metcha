@@ -10,6 +10,7 @@ namespace jucePluginEditorLib
 		std::string filename;			// name of the skin file, e.g. "skin.json" (old) or "skin.rml" (new/converted)
 		std::string folder;				// empty if skin is embedded into binary
 		std::vector<std::string> files;	// only valid for embedded skins, contains all files that are part of the skin
+		std::string label;				// shown instead of displayName, if set
 
 		bool operator == (const Skin& _other) const
 		{
