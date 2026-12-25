@@ -6,7 +6,15 @@ of [Gearmulator](https://github.com/dsp56300/gearmulator) by The Usual Suspects.
 is their work. This fork adds three small changes: a **startup memory** for new plug-in
 instances, **lower CPU use** at sample rates other than 44.1 kHz, and a **Windows build fix**.
 
-![Machinedrum panel](doc/mdmm-metcha/panel.png)
+There are two plug-ins, **Gearmulator MD** (Machinedrum) and **Gearmulator MM** (Monomachine).
+
+**Machinedrum**
+
+![Machinedrum panel](doc/mdmm-metcha/machinedrum.png)
+
+**Monomachine**
+
+![Monomachine panel](doc/mdmm-metcha/monomachine.png)
 
 📖 **Original project:** [README](README.gearmulator-md-mm.md) · [Downloads](https://github.com/joelanders/gearmulator-md-mm/releases)
 
