@@ -84,6 +84,32 @@ namespace mdJucePlugin
 				});
 			_menu.addSubMenu("RAM recording", std::move(ramRecording));
 		}
+		if(processor.supportsStartupMemory())
+		{
+			const auto report = [&processor](const bool _done, const juce::String& _error)
+			{
+				if(!_done)
+					juce::NativeMessageBox::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
+						juce::String(processor.getProductName()), _error);
+			};
+			const bool saved = processor.hasStartupMemory();
+			juceRmlUi::Menu startup;
+			startup.addEntry("Factory memory", true, !saved, [&processor, report]
+				{
+					juce::String error;
+					const bool done = processor.clearStartupMemory(error);
+					report(done, error);
+				});
+			startup.addEntry("Saved memory", saved, saved, {});
+			startup.addSeparator();
+			startup.addEntry("Save this machine's memory", true, false, [&processor, report]
+				{
+					juce::String error;
+					const bool done = processor.saveStartupMemory(error);
+					report(done, error);
+				});
+			_menu.addSubMenu("New instances start with", std::move(startup));
+		}
 		juceRmlUi::Menu diagnostics;
 		diagnostics.addEntry(processor.performanceDiagnosticsActive()
 			? "Stop performance capture" : "Start performance capture", [this]

@@ -19,6 +19,7 @@
 #include "synthLib/romLoader.h"
 
 #include "baseLib/binarystream.h"
+#include "baseLib/filesystem.h"
 
 #include "juce_audio_utils/juce_audio_utils.h"
 #include "juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h"
@@ -87,6 +88,14 @@ namespace
 	const char* baseDataFolderName(const md::MachineModel _model)
 	{
 		return _model == md::MachineModel::Monomachine ? "Monomachine" : "Machinedrum";
+	}
+
+	std::string startupMemoryFilename(const std::string& _homePath, const md::MachineModel _model)
+	{
+		if(_homePath.empty())
+			return {};
+		return baseLib::filesystem::validatePath(_homePath) + (_model == md::MachineModel::Monomachine
+			? "nvram/mm-startup-v1.state" : "nvram/md-startup-v1.state");
 	}
 
 	const char* dataFolderName(const md::MachineModel _model)
@@ -777,6 +786,8 @@ namespace mdJucePlugin
 		, m_standalonePlusDriveFile(std::move(_standalonePlusDriveFile))
 		, m_rescueFolder(_ephemeralConfig ? std::move(_rescueFolder)
 			: std::optional<std::string>(getDataFolder() + "rescued-projects"))
+		, m_startupMemoryFile(startupMemoryFilename(_ephemeralConfig
+			? m_deviceHomePath.value_or(std::string()) : getDataFolder(), _model))
 	{
 		// A profile build keeps its own data folder, but finds firmware in the normal build's roms folder too.
 		if(*GEARMULATOR_STANDALONE_PROFILE)
@@ -1417,7 +1428,77 @@ namespace mdJucePlugin
 				"Do not request or share files or download links, "
 				"or ask for help obtaining or installing firmware.");
 		d->setRamRecordingMode(getRamRecordingMode());
+		applyStartupMemory(*d);
 		return d.release();
+	}
+
+	bool AudioPluginAudioProcessor::supportsStartupMemory() const
+	{
+		return !m_startupMemoryFile.empty() && wrapperType != juce::AudioProcessor::wrapperType_Standalone;
+	}
+
+	bool AudioPluginAudioProcessor::hasStartupMemory() const
+	{
+		return supportsStartupMemory() && baseLib::filesystem::exists(m_startupMemoryFile);
+	}
+
+	void AudioPluginAudioProcessor::applyStartupMemory(md::Device& _device) const
+	{
+		// An image handed to the constructor is what the caller wants to run.
+		if(!m_initialPatchRam.empty() || !hasStartupMemory())
+			return;
+		std::vector<uint8_t> state;
+		std::string error;
+		if(!baseLib::filesystem::readFile(state, m_startupMemoryFile))
+			error = "The file could not be read.";
+		else if(_device.applyStartupState(state, error))
+			return;
+		std::fprintf(stderr, "[MD] starting from factory memory, %s was not used: %s\n",
+			m_startupMemoryFile.c_str(), error.c_str());
+	}
+
+	bool AudioPluginAudioProcessor::saveStartupMemory(juce::String& _error)
+	{
+		_error.clear();
+		if(!supportsStartupMemory())
+		{
+			_error = "A startup memory is only available in the plug-in.";
+			return false;
+		}
+		std::vector<uint8_t> state;
+		const bool captured = getPlugin().withDeviceLocked([&](synthLib::Device* const _device)
+		{
+			auto* const device = dynamic_cast<md::Device*>(_device);
+			return device && device->isValid() && !device->isProjectStateRestorePending()
+				&& device->getHardware().isFirmwareMidiReady()
+				&& !device->getHardware().isFactoryFlashInitializationExpected()
+				&& device->getState(state, synthLib::StateTypeGlobal);
+		});
+		if(!captured)
+		{
+			_error = "Wait until the machine has finished starting or loading the project, then try again.";
+			return false;
+		}
+		// The file is written after the realtime Plugin lock is released.
+		baseLib::filesystem::createDirectory(baseLib::filesystem::getPath(m_startupMemoryFile));
+		if(!baseLib::filesystem::writeFileAtomic(m_startupMemoryFile, state))
+		{
+			_error = "Could not write " + juce::String::fromUTF8(m_startupMemoryFile.c_str());
+			return false;
+		}
+		return true;
+	}
+
+	bool AudioPluginAudioProcessor::clearStartupMemory(juce::String& _error)
+	{
+		_error.clear();
+		if(!hasStartupMemory())
+			return true;
+		const juce::File file(juce::String::fromUTF8(m_startupMemoryFile.c_str()));
+		if(file.deleteFile())
+			return true;
+		_error = "Could not delete " + file.getFullPathName();
+		return false;
 	}
 
 	void AudioPluginAudioProcessor::setRamRecordingMode(md::RamRecordingMode _mode)
