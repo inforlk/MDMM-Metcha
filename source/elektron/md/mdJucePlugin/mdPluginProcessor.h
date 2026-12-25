@@ -14,6 +14,11 @@
 #include <mutex>
 #include <vector>
 
+namespace md
+{
+	class Device;
+}
+
 namespace mdJucePlugin
 {
 	class StandalonePlusDrivePersistence;
@@ -56,6 +61,14 @@ namespace mdJucePlugin
 		bool resetPlusDrive(juce::String& _result);
 		bool rebootMachinedrum(juce::String& _result);
 		juce::String getPlusDrivePersistenceStatus() const;
+
+		// The memory new plug-in instances start with, instead of factory memory. It is written only
+		// when the user asks for it, and a project that the host loads always replaces it. The
+		// standalone app has none, it already resumes where it was closed.
+		bool supportsStartupMemory() const;
+		bool hasStartupMemory() const;
+		bool saveStartupMemory(juce::String& _error);
+		bool clearStartupMemory(juce::String& _error);
 		bool serviceFactoryInitialization();
 		bool serviceFormattedPlusDriveReboot();
 		bool serviceProjectStateRestore();
@@ -112,6 +125,7 @@ namespace mdJucePlugin
 		std::string getRescuedProjectPath() const;
 
 	private:
+		void applyStartupMemory(md::Device& _device) const;
 		static BusesProperties createBusesProperties();
 		bool isBusesLayoutSupported(const BusesLayout& _layout) const override;
 		AudioPluginAudioProcessor(md::MachineModel _model,
@@ -151,6 +165,8 @@ namespace mdJucePlugin
 		std::unique_ptr<StandalonePlusDrivePersistence> m_standalonePlusDrive;
 		uint64_t m_reportedRestoreFailureGeneration = 0;
 		const std::optional<std::string> m_rescueFolder;
+		// Empty when this instance has no data folder to keep a startup memory in.
+		const std::string m_startupMemoryFile;
 		mutable std::mutex m_incomingStateMutex;
 		std::vector<uint8_t> m_incomingState;			// the last project handed to setStateInformation
 		std::optional<uint64_t> m_rescuedGeneration;	// restore generation the rescue file belongs to

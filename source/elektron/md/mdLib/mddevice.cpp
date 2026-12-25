@@ -505,7 +505,9 @@ namespace md
 		_prepared.m_hardware->requestRamRecordingMode(m_ramRecordingMode);
 		_prepared.m_hardware->getDspMixer().getPeriph().getEssiClock()
 			.setSpeedPercent(clockPercent);
-		if(m_model == MachineModel::Machinedrum && !_prepared.m_containsFlash)
+		// A project without sample flash was saved over factory flash. It must not pick up
+		// the samples or the +Drive of the startup memory a new instance began with.
+		if(m_model == MachineModel::Machinedrum && !_prepared.m_containsFlash && !m_runsStartupState)
 		{
 			// Patch-only and legacy states preserve the current sample flash. Both
 			// machines are stopped under the outer Device lock, so exchange ownership
@@ -526,6 +528,27 @@ namespace md
 		m_sysexRecorder.interrupt();
 		m_sysexDumpExport.cancel();
 		_prepared.m_committed = true;
+		m_runsStartupState = false;
+		return true;
+	}
+
+	bool Device::applyStartupState(const std::vector<uint8_t>& _state, std::string& _error)
+	{
+		_error.clear();
+		if(m_hardware->isFactoryFlashInitializationExpected())
+		{
+			_error = "The machine has to finish its first-run initialization before it can use a startup memory.";
+			return false;
+		}
+		const auto prepared = prepareState(m_preparationContext, _state, synthLib::StateTypeGlobal, {}, &_error);
+		if(!prepared)
+			return false;
+		if(!commitPreparedState(*prepared))
+		{
+			_error = "The startup memory could not be committed.";
+			return false;
+		}
+		m_runsStartupState = true;
 		return true;
 	}
 

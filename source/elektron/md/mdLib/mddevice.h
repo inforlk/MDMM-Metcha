@@ -126,6 +126,9 @@ namespace md
 		// retired Hardware in _prepared so its destruction can happen after the
 		// caller releases any process/control lock.
 		bool commitPreparedState(PreparedState& _prepared);
+		// Boots this machine from _state instead of factory memory. Only for a Device that no
+		// host or audio thread uses yet. The machine is left as it was if this returns false.
+		bool applyStartupState(const std::vector<uint8_t>& _state, std::string& _error);
 		bool commitDeferredStateRestore(PreparedState& _prepared, uint64_t _generation);
 		bool rejectDeferredStateRestore(uint64_t _generation, std::string _error);
 		ProjectStateRestoreStatus projectStateRestoreStatus() const { return m_restoreStatus; }
@@ -287,6 +290,8 @@ namespace md
 		RamRecordingMode m_ramRecordingMode = RamRecordingMode::Original;
 		std::string m_mdFlashCacheFilename;
 		uint64_t m_hardwareEpoch = 0;
+		// True until the first state commit after applyStartupState().
+		bool m_runsStartupState = false;
 		const uint64_t m_sysexDeviceId;
 		SysexImportTicket m_sysexTicket;
 		MidiSysexRecorder m_sysexRecorder;
