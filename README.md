@@ -24,6 +24,8 @@ Each one has a **light** and a **dark** panel. Switch between them with a right-
 
 ![Monomachine, dark panel](doc/mdmm-metcha/monomachine-dark.png)
 
+⬇️ **[Download for Windows](https://github.com/inforlk/MDMM-Metcha/releases/latest)**
+
 📖 **Original project:** [README](README.gearmulator-md-mm.md) · [Downloads](https://github.com/joelanders/gearmulator-md-mm/releases)
 
 > **No firmware is included.** It is under Elektron's copyright. This emulator is for people who
@@ -93,8 +95,9 @@ training and are made with `scripts/windows/build_mdmm_pgo.ps1`.
 
 ## Installing
 
-There is no published release of this fork yet. If you build it yourself, copy the files here on
-Windows and scan for plug-ins again:
+Download [version 1.0.0](https://github.com/inforlk/MDMM-Metcha/releases/tag/v1.0.0) for Windows x64.
+There are two files: the **PGO** one uses less CPU and sounds the same, so it is the recommended one.
+Close your DAW, copy the files here and scan for plug-ins again:
 
 | Format | Files | Folder |
 |---|---|---|
