@@ -272,7 +272,8 @@ if ($PgoMode -ne 'none') {
         Where-Object { $_ })
     if ($PgoMode -eq 'use') {
         $expectedPgoTargets = @('mdJucePlugin_VST3', 'mmJucePlugin_VST3',
-            'mdJucePlugin_Standalone', 'mmJucePlugin_Standalone')
+            'mdJucePlugin_Standalone', 'mmJucePlugin_Standalone',
+            'mdJucePlugin_CLAP', 'mmJucePlugin_CLAP')
         if (@(Compare-Object $expectedPgoTargets $pgoTargets).Count -ne 0) {
             throw "Profile-use build did not cover every product target: $($pgoTargets -join ', ')"
         }
