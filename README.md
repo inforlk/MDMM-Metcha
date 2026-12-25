@@ -87,8 +87,12 @@ Machinedrum, share of one CPU core, median of 5 runs on Linux (GCC, no PGO):
 | 48 kHz | about 50 % | about 41 % |
 
 At 44.1 kHz the machine runs at its native rate and the output is bit-identical. At 48 kHz the
-largest difference in the output was 4.2e-7 (about -127 dB). CPU use on Windows has not been
-measured yet.
+largest difference in the output was 4.2e-7 (about -127 dB).
+
+On Windows, a profile-guided (PGO) build used 5.6 % less CPU time on the Machinedrum and 9.8 %
+less on the Monomachine than a normal build of the same code, with bit-identical output. Median of
+5 runs of the VST3 at 48 kHz on an i7-12700K, outside a DAW. PGO builds need your own firmware for
+training and are made with `scripts/windows/build_mdmm_pgo.ps1`.
 
 ## Installing
 
