@@ -42,9 +42,16 @@ if(WIN32 AND NOT ${CMAKE_PROJECT_NAME}_ASIO_SDK_PATH)
 
 		if(ASIOSDK_HEADER)
 			list(GET ASIOSDK_HEADER 0 ASIOSDK_HEADER)
-			get_filename_component(ASIOSDK_COMMON ${ASIOSDK_HEADER} DIRECTORY)
-			get_filename_component(ASIOSDK_ROOT ${ASIOSDK_COMMON} DIRECTORY)
-			set(${CMAKE_PROJECT_NAME}_ASIO_SDK_PATH ${ASIOSDK_ROOT})
+			# The URL always serves the newest SDK. Newer ones declare the driver interface with
+			# ASIOInt32 instead of long, which JUCE's ASIO backend does not compile against.
+			file(STRINGS ${ASIOSDK_HEADER} ASIOSDK_INT32 REGEX "ASIOInt32")
+			if(ASIOSDK_INT32)
+				message(STATUS "The downloaded ASIO SDK is too new for JUCE's ASIO backend")
+			else()
+				get_filename_component(ASIOSDK_COMMON ${ASIOSDK_HEADER} DIRECTORY)
+				get_filename_component(ASIOSDK_ROOT ${ASIOSDK_COMMON} DIRECTORY)
+				set(${CMAKE_PROJECT_NAME}_ASIO_SDK_PATH ${ASIOSDK_ROOT})
+			endif()
 		endif()
 	endif()
 
