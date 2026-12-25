@@ -90,12 +90,29 @@ namespace
 		return _model == md::MachineModel::Monomachine ? "Monomachine" : "Machinedrum";
 	}
 
-	std::string startupMemoryFilename(const std::string& _homePath, const md::MachineModel _model)
+	// Startup memories live in one folder, one file each. Its name is the file's name.
+	juce::File startupMemoryFolder(const std::string& _homePath, const md::MachineModel _model)
 	{
 		if(_homePath.empty())
 			return {};
-		return baseLib::filesystem::validatePath(_homePath) + (_model == md::MachineModel::Monomachine
-			? "nvram/mm-startup-v1.state" : "nvram/md-startup-v1.state");
+		return juce::File(juce::String::fromUTF8(_homePath.c_str())).getChildFile("nvram")
+			.getChildFile(_model == md::MachineModel::Monomachine ? "mm-startup" : "md-startup");
+	}
+
+	constexpr const char* g_startupMemoryExtension = ".state";
+
+	// The first version kept a single memory without a name, in a file next to the folder.
+	constexpr const char* g_unnamedStartupMemory = "Saved memory";
+
+	juce::File unnamedStartupMemoryFile(const juce::File& _folder)
+	{
+		return _folder.getSiblingFile(_folder.getFileName() + "-v1.state");
+	}
+
+	// The name of the memory in use, empty for factory memory.
+	juce::File startupMemorySelectionFile(const juce::File& _folder)
+	{
+		return _folder.getSiblingFile(_folder.getFileName() + "-selected.txt");
 	}
 
 	const char* dataFolderName(const md::MachineModel _model)
@@ -786,7 +803,7 @@ namespace mdJucePlugin
 		, m_standalonePlusDriveFile(std::move(_standalonePlusDriveFile))
 		, m_rescueFolder(_ephemeralConfig ? std::move(_rescueFolder)
 			: std::optional<std::string>(getDataFolder() + "rescued-projects"))
-		, m_startupMemoryFile(startupMemoryFilename(_ephemeralConfig
+		, m_startupMemoryFolder(startupMemoryFolder(_ephemeralConfig
 			? m_deviceHomePath.value_or(std::string()) : getDataFolder(), _model))
 	{
 		// A profile build keeps its own data folder, but finds firmware in the normal build's roms folder too.
@@ -1434,35 +1451,91 @@ namespace mdJucePlugin
 
 	bool AudioPluginAudioProcessor::supportsStartupMemory() const
 	{
-		return !m_startupMemoryFile.empty() && wrapperType != juce::AudioProcessor::wrapperType_Standalone;
+		return m_startupMemoryFolder != juce::File() && wrapperType != juce::AudioProcessor::wrapperType_Standalone;
 	}
 
-	bool AudioPluginAudioProcessor::hasStartupMemory() const
+	juce::File AudioPluginAudioProcessor::getStartupMemoryFile(const juce::String& _name) const
 	{
-		return supportsStartupMemory() && baseLib::filesystem::exists(m_startupMemoryFile);
+		const auto file = m_startupMemoryFolder.getChildFile(_name + g_startupMemoryExtension);
+		if(_name == g_unnamedStartupMemory && !file.existsAsFile())
+			return unnamedStartupMemoryFile(m_startupMemoryFolder);
+		return file;
 	}
 
-	void AudioPluginAudioProcessor::applyStartupMemory(md::Device& _device) const
+	juce::StringArray AudioPluginAudioProcessor::getStartupMemories() const
 	{
-		// An image handed to the constructor is what the caller wants to run.
-		if(!m_initialPatchRam.empty() || !hasStartupMemory())
-			return;
-		std::vector<uint8_t> state;
-		std::string error;
-		if(!baseLib::filesystem::readFile(state, m_startupMemoryFile))
-			error = "The file could not be read.";
-		else if(_device.applyStartupState(state, error))
-			return;
-		std::fprintf(stderr, "[MD] starting from factory memory, %s was not used: %s\n",
-			m_startupMemoryFile.c_str(), error.c_str());
+		juce::StringArray names;
+		if(!supportsStartupMemory())
+			return names;
+		for(const auto& file : m_startupMemoryFolder.findChildFiles(juce::File::findFiles, false,
+			juce::String("*") + g_startupMemoryExtension))
+			names.add(file.getFileNameWithoutExtension());
+		if(unnamedStartupMemoryFile(m_startupMemoryFolder).existsAsFile())
+			names.addIfNotAlreadyThere(g_unnamedStartupMemory);
+		names.sortNatural();
+		return names;
 	}
 
-	bool AudioPluginAudioProcessor::saveStartupMemory(juce::String& _error)
+	juce::String AudioPluginAudioProcessor::getSelectedStartupMemory() const
+	{
+		if(!supportsStartupMemory())
+			return {};
+		const auto selection = startupMemorySelectionFile(m_startupMemoryFolder);
+		const auto name = selection.existsAsFile()
+			? selection.loadFileAsString().trim() : juce::String(g_unnamedStartupMemory);
+		return name.isNotEmpty() && getStartupMemoryFile(name).existsAsFile() ? name : juce::String();
+	}
+
+	bool AudioPluginAudioProcessor::selectStartupMemory(const juce::String& _name, juce::String& _error)
 	{
 		_error.clear();
 		if(!supportsStartupMemory())
 		{
 			_error = "A startup memory is only available in the plug-in.";
+			return false;
+		}
+		if(_name.isNotEmpty() && !getStartupMemoryFile(_name).existsAsFile())
+		{
+			_error = "The startup memory \"" + _name + "\" no longer exists.";
+			return false;
+		}
+		const auto selection = startupMemorySelectionFile(m_startupMemoryFolder);
+		if(selection.getParentDirectory().createDirectory().wasOk() && selection.replaceWithText(_name))
+			return true;
+		_error = "Could not write " + selection.getFullPathName();
+		return false;
+	}
+
+	void AudioPluginAudioProcessor::applyStartupMemory(md::Device& _device) const
+	{
+		// An image handed to the constructor is what the caller wants to run.
+		if(!m_initialPatchRam.empty())
+			return;
+		const auto name = getSelectedStartupMemory();
+		if(name.isEmpty())
+			return;
+		const auto file = getStartupMemoryFile(name).getFullPathName().toStdString();
+		std::vector<uint8_t> state;
+		std::string error;
+		if(!baseLib::filesystem::readFile(state, file))
+			error = "The file could not be read.";
+		else if(_device.applyStartupState(state, error))
+			return;
+		std::fprintf(stderr, "[MD] starting from factory memory, %s was not used: %s\n",
+			file.c_str(), error.c_str());
+	}
+
+	bool AudioPluginAudioProcessor::saveStartupMemory(const juce::String& _name, juce::String& _error)
+	{
+		_error.clear();
+		if(!supportsStartupMemory())
+		{
+			_error = "A startup memory is only available in the plug-in.";
+			return false;
+		}
+		if(_name.isEmpty() || _name != _name.trim() || _name != juce::File::createLegalFileName(_name))
+		{
+			_error = "This name cannot be used for a file.";
 			return false;
 		}
 		std::vector<uint8_t> state;
@@ -1480,25 +1553,27 @@ namespace mdJucePlugin
 			return false;
 		}
 		// The file is written after the realtime Plugin lock is released.
-		baseLib::filesystem::createDirectory(baseLib::filesystem::getPath(m_startupMemoryFile));
-		if(!baseLib::filesystem::writeFileAtomic(m_startupMemoryFile, state))
+		const auto file = m_startupMemoryFolder.getChildFile(_name + g_startupMemoryExtension);
+		if(m_startupMemoryFolder.createDirectory().failed()
+			|| !baseLib::filesystem::writeFileAtomic(file.getFullPathName().toStdString(), state))
 		{
-			_error = "Could not write " + juce::String::fromUTF8(m_startupMemoryFile.c_str());
+			_error = "Could not write " + file.getFullPathName();
 			return false;
 		}
-		return true;
+		return selectStartupMemory(_name, _error);
 	}
 
-	bool AudioPluginAudioProcessor::clearStartupMemory(juce::String& _error)
+	bool AudioPluginAudioProcessor::deleteStartupMemory(const juce::String& _name, juce::String& _error)
 	{
 		_error.clear();
-		if(!hasStartupMemory())
-			return true;
-		const juce::File file(juce::String::fromUTF8(m_startupMemoryFile.c_str()));
-		if(file.deleteFile())
-			return true;
-		_error = "Could not delete " + file.getFullPathName();
-		return false;
+		const bool selected = _name == getSelectedStartupMemory();
+		const auto file = getStartupMemoryFile(_name);
+		if(file.existsAsFile() && !file.deleteFile())
+		{
+			_error = "Could not delete " + file.getFullPathName();
+			return false;
+		}
+		return !selected || selectStartupMemory({}, _error);
 	}
 
 	void AudioPluginAudioProcessor::setRamRecordingMode(md::RamRecordingMode _mode)

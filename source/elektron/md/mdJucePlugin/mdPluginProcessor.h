@@ -62,13 +62,16 @@ namespace mdJucePlugin
 		bool rebootMachinedrum(juce::String& _result);
 		juce::String getPlusDrivePersistenceStatus() const;
 
-		// The memory new plug-in instances start with, instead of factory memory. It is written only
-		// when the user asks for it, and a project that the host loads always replaces it. The
-		// standalone app has none, it already resumes where it was closed.
+		// The memories new plug-in instances can start with, instead of factory memory. One is
+		// written only when the user asks for it, and a project that the host loads always replaces
+		// it. The standalone app has none, it already resumes where it was closed.
 		bool supportsStartupMemory() const;
-		bool hasStartupMemory() const;
-		bool saveStartupMemory(juce::String& _error);
-		bool clearStartupMemory(juce::String& _error);
+		const juce::File& getStartupMemoryFolder() const { return m_startupMemoryFolder; }
+		juce::StringArray getStartupMemories() const;
+		juce::String getSelectedStartupMemory() const;	// empty: factory memory
+		bool selectStartupMemory(const juce::String& _name, juce::String& _error);
+		bool saveStartupMemory(const juce::String& _name, juce::String& _error);	// and select it
+		bool deleteStartupMemory(const juce::String& _name, juce::String& _error);
 		bool serviceFactoryInitialization();
 		bool serviceFormattedPlusDriveReboot();
 		bool serviceProjectStateRestore();
@@ -126,6 +129,7 @@ namespace mdJucePlugin
 
 	private:
 		void applyStartupMemory(md::Device& _device) const;
+		juce::File getStartupMemoryFile(const juce::String& _name) const;
 		static BusesProperties createBusesProperties();
 		bool isBusesLayoutSupported(const BusesLayout& _layout) const override;
 		AudioPluginAudioProcessor(md::MachineModel _model,
@@ -165,8 +169,8 @@ namespace mdJucePlugin
 		std::unique_ptr<StandalonePlusDrivePersistence> m_standalonePlusDrive;
 		uint64_t m_reportedRestoreFailureGeneration = 0;
 		const std::optional<std::string> m_rescueFolder;
-		// Empty when this instance has no data folder to keep a startup memory in.
-		const std::string m_startupMemoryFile;
+		// Not set when this instance has no data folder to keep startup memories in.
+		const juce::File m_startupMemoryFolder;
 		mutable std::mutex m_incomingStateMutex;
 		std::vector<uint8_t> m_incomingState;			// the last project handed to setStateInformation
 		std::optional<uint64_t> m_rescuedGeneration;	// restore generation the rescue file belongs to

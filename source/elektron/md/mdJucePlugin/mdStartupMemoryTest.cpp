@@ -129,20 +129,26 @@ namespace
 			juce::File folder;
 			~Cleanup() { folder.deleteRecursively(); }
 		} cleanup{home};
-		const auto file = home.getChildFile("nvram").getChildFile(
-			machinedrum ? "md-startup-v1.state" : "mm-startup-v1.state");
+		const auto memories = home.getChildFile("nvram").getChildFile(machinedrum ? "md-startup" : "mm-startup");
+		const auto file = memories.getChildFile("Techno.state");
+		const auto unnamed = memories.getSiblingFile(memories.getFileName() + "-v1.state");
 		juce::String error;
 
 		auto first = std::make_unique<Instance>(_model, home);
-		require(first->processor.supportsStartupMemory() && !first->processor.hasStartupMemory(),
+		require(first->processor.supportsStartupMemory() && first->processor.getStartupMemories().isEmpty()
+			&& first->processor.getSelectedStartupMemory().isEmpty(),
 			name + "a new data folder already had a startup memory");
-		require(!first->processor.saveStartupMemory(error) && error.isNotEmpty() && !file.existsAsFile(),
+		require(!first->processor.saveStartupMemory("Techno", error) && error.isNotEmpty() && !file.existsAsFile(),
 			name + "the memory of a machine that is still starting was saved");
 		if(machinedrum)
 			first->initializeFactoryFlash();
 		first->process(16.0);
 		const auto factoryFlash = first->flash();
 		const auto factoryRam = first->patchRam();
+		require(first->processor.saveStartupMemory("Empty", error), name + "save failed: " + error.toStdString());
+		for(const auto* const bad : {"", " Techno", "a/b", "a:b"})
+			require(!first->processor.saveStartupMemory(bad, error) && error.isNotEmpty(),
+				name + "a name that is no file name was accepted");
 
 		// Edit the working kit, and on the MD connect a +Drive. The MM has no kit without its
 		// factory image, so its memory is edited directly.
@@ -166,7 +172,7 @@ namespace
 		const auto editedRam = first->patchRam();
 		require(editedRam != factoryRam, name + "the edit did not reach the machine's memory");
 		const auto drive = first->plusDrive();
-		require(first->processor.saveStartupMemory(error), name + "save failed: " + error.toStdString());
+		require(first->processor.saveStartupMemory("Techno", error), name + "save failed: " + error.toStdString());
 		Bytes project;
 		require(first->device([&](md::Device& _d) { return _d.getState(project, synthLib::StateTypeGlobal); }),
 			name + "could not capture a project");
@@ -174,11 +180,27 @@ namespace
 
 		{
 			Instance next(_model, home);
-			require(next.processor.hasStartupMemory() && next.patchRam() == editedRam,
+			require(next.processor.getSelectedStartupMemory() == "Techno" && next.patchRam() == editedRam,
 				name + "a new instance did not start with the saved memory");
 			require(next.plusDrive() == drive, name + "a new instance did not get the saved +Drive");
 			next.process(16.0);
 			require(next.patchRam() != factoryRam, name + "the firmware went back to factory memory");
+			require(next.processor.getStartupMemories() == juce::StringArray("Empty", "Techno"),
+				name + "the saved memories were not listed");
+			require(next.processor.selectStartupMemory("Empty", error), name + "could not select a memory");
+			require(!next.processor.selectStartupMemory("Missing", error) && error.isNotEmpty()
+				&& next.processor.getSelectedStartupMemory() == "Empty", name + "a missing memory was selected");
+		}
+
+		// Selecting changes what the next instance starts with, and only that.
+		{
+			Instance other(_model, home);
+			require(other.patchRam() == factoryRam, name + "the selected memory was not used");
+			require(other.processor.selectStartupMemory({}, error), name + "could not select factory memory");
+			Instance factory(_model, home);
+			require(factory.patchRam() != editedRam && factory.processor.getStartupMemories().size() == 2,
+				name + "factory memory was not used, or it deleted the saved ones");
+			require(factory.processor.selectStartupMemory("Techno", error), name + "could not select a memory");
 		}
 
 		// A project replaces it completely. Projects without sample flash were saved over factory flash.
@@ -202,15 +224,31 @@ namespace
 			require(damaged.device([](md::Device& _d) { return _d.isValid() && _d.hardwareEpoch() == 0; })
 				&& damaged.patchRam() != editedRam && file.getSize() == 7,
 				name + "a damaged startup memory was not ignored");
-			require(damaged.processor.clearStartupMemory(error) && !damaged.processor.hasStartupMemory()
-				&& !file.exists(), name + "the startup memory was not cleared");
+			require(damaged.processor.deleteStartupMemory("Techno", error) && !file.exists()
+				&& damaged.processor.getSelectedStartupMemory().isEmpty()
+				&& damaged.processor.getStartupMemories() == juce::StringArray("Empty"),
+				name + "the startup memory was not deleted");
 		}
 		{
 			Instance factory(_model, home);
-			require(factory.patchRam() != editedRam, name + "a cleared startup memory was still used");
+			require(factory.patchRam() != editedRam, name + "a deleted startup memory was still used");
 			loadProject(factory, project);
 			require(factory.patchRam() == editedRam, name + "an ordinary project no longer loads");
 		}
+
+		// The memory of the first version keeps working until something else is selected.
+		{
+			require(memories.getChildFile("Empty.state").copyFileTo(unnamed) && memories.deleteRecursively()
+				&& memories.getSiblingFile(memories.getFileName() + "-selected.txt").deleteFile(),
+				name + "could not set up the first version's file");
+			Instance upgraded(_model, home);
+			require(upgraded.processor.getSelectedStartupMemory() == "Saved memory"
+				&& upgraded.processor.getStartupMemories() == juce::StringArray("Saved memory")
+				&& upgraded.patchRam() == factoryRam, name + "the first version's memory was not used");
+			require(upgraded.processor.deleteStartupMemory("Saved memory", error) && !unnamed.exists()
+				&& upgraded.processor.getStartupMemories().isEmpty(), name + "it was not deleted");
+		}
+
 		Instance isolated(_model, {});
 		require(!isolated.processor.supportsStartupMemory(),
 			name + "an instance without a data folder offered a startup memory");

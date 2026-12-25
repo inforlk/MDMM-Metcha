@@ -63,6 +63,116 @@ namespace mdJucePlugin
 		return new Editor(m_processor, _skin);
 	}
 
+	void PluginEditorState::addStartupMemoryMenu(juceRmlUi::Menu& _menu)
+	{
+		auto& processor = static_cast<AudioPluginAudioProcessor&>(m_processor);
+		if(!processor.supportsStartupMemory())
+			return;
+
+		const auto selected = processor.getSelectedStartupMemory();
+		const auto names = processor.getStartupMemories();
+		juceRmlUi::Menu startup;
+		const auto addSelection = [&](const juce::String& _text, const juce::String& _name)
+		{
+			startup.addEntry(_text.toStdString(), true, _name == selected, [this, &processor, _name]
+			{
+				juce::String error;
+				if(!processor.selectStartupMemory(_name, error))
+					showStartupMemoryError(error);
+			});
+		};
+		addSelection("Factory memory", {});
+		for(const auto& name : names)
+			addSelection(name, name);
+		startup.addSeparator();
+		// Native windows open after the Rml menu has closed.
+		startup.addEntry("Save this machine's memory as...", [this]
+		{
+			juce::MessageManager::callAsync([this] { chooseStartupMemoryName(); });
+		});
+		if(!names.isEmpty())
+		{
+			juceRmlUi::Menu remove;
+			for(const auto& name : names)
+			{
+				remove.addEntry(name.toStdString(), [this, name]
+				{
+					juce::MessageManager::callAsync([this, name] { confirmStartupMemoryRemoval(name); });
+				});
+			}
+			startup.addSubMenu("Delete", std::move(remove));
+		}
+		_menu.addSubMenu("New instances start with", std::move(startup));
+	}
+
+	void PluginEditorState::showStartupMemoryError(const juce::String& _error) const
+	{
+		genericUI::MessageBox::showOk(genericUI::MessageBox::Icon::Warning,
+			m_processor.getProperties().name, _error.toStdString(), getUiRoot());
+	}
+
+	void PluginEditorState::chooseStartupMemoryName()
+	{
+		auto& processor = static_cast<AudioPluginAudioProcessor&>(m_processor);
+		const auto folder = processor.getStartupMemoryFolder();
+		folder.createDirectory();
+		const auto selected = processor.getSelectedStartupMemory();
+
+		genericUI::MessageBox::FileDialogDesc desc;
+		desc.title = "Name this memory";
+		desc.initialPath = folder.getChildFile((selected.isEmpty() ? juce::String("My memory") : selected)
+			+ ".state").getFullPathName().toStdString();
+		desc.patterns = "*.state";
+		desc.flags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+			| juce::FileBrowserComponent::warnAboutOverwriting;
+		m_startupMemoryDialog = genericUI::MessageBox::showFileDialog(desc,
+			[this, &processor, folder](const std::vector<std::string>& _files)
+			{
+				if(_files.empty())
+					return;
+				const juce::File file(juce::String::fromUTF8(_files.front().c_str()));
+				if(file.getParentDirectory() != folder)
+				{
+					showStartupMemoryError("Startup memories have to stay in this folder:\n\n"
+						+ folder.getFullPathName());
+					return;
+				}
+				const auto name = file.hasFileExtension(".state")
+					? file.getFileNameWithoutExtension() : file.getFileName();
+				juce::String error;
+				if(!processor.saveStartupMemory(name, error))
+					showStartupMemoryError(error);
+			});
+	}
+
+	void PluginEditorState::confirmStartupMemoryRemoval(const juce::String& _name)
+	{
+		genericUI::MessageBox::showYesNo(genericUI::MessageBox::Icon::Question, m_processor.getProperties().name,
+			"Delete the startup memory \"" + _name.toStdString() + "\"?",
+			[this, _name](const genericUI::MessageBox::Result _result)
+			{
+				if(_result != genericUI::MessageBox::Result::Yes)
+					return;
+				juce::String error;
+				if(!static_cast<AudioPluginAudioProcessor&>(m_processor).deleteStartupMemory(_name, error))
+					showStartupMemoryError(error);
+			});
+	}
+
+	void PluginEditorState::addPanelMenu(juceRmlUi::Menu& _menu)
+	{
+		juceRmlUi::Menu panel;
+		for(const auto& skin : getIncludedSkins())
+		{
+			panel.addEntry(isDarkSkin(skin.filename) ? "Dark" : "Light", true, skin == getCurrentSkin(),
+				[this, skin]
+				{
+					juce::MessageManager::callAsync([this, skin] { loadSkin(skin); });
+				});
+		}
+		_menu.addSubMenu("Panel", std::move(panel));
+	}
+
 	void PluginEditorState::initContextMenu(juceRmlUi::Menu& _menu)
 	{
 		jucePluginEditorLib::PluginEditorState::initContextMenu(_menu);
@@ -84,32 +194,8 @@ namespace mdJucePlugin
 				});
 			_menu.addSubMenu("RAM recording", std::move(ramRecording));
 		}
-		if(processor.supportsStartupMemory())
-		{
-			const auto report = [&processor](const bool _done, const juce::String& _error)
-			{
-				if(!_done)
-					juce::NativeMessageBox::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
-						juce::String(processor.getProductName()), _error);
-			};
-			const bool saved = processor.hasStartupMemory();
-			juceRmlUi::Menu startup;
-			startup.addEntry("Factory memory", true, !saved, [&processor, report]
-				{
-					juce::String error;
-					const bool done = processor.clearStartupMemory(error);
-					report(done, error);
-				});
-			startup.addEntry("Saved memory", saved, saved, {});
-			startup.addSeparator();
-			startup.addEntry("Save this machine's memory", true, false, [&processor, report]
-				{
-					juce::String error;
-					const bool done = processor.saveStartupMemory(error);
-					report(done, error);
-				});
-			_menu.addSubMenu("New instances start with", std::move(startup));
-		}
+		addStartupMemoryMenu(_menu);
+		addPanelMenu(_menu);
 		juceRmlUi::Menu diagnostics;
 		diagnostics.addEntry(processor.performanceDiagnosticsActive()
 			? "Stop performance capture" : "Start performance capture", [this]

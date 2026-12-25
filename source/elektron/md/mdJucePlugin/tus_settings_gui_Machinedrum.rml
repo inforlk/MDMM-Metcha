@@ -3,6 +3,10 @@
 </head>
 <body>
 	<settingsspacer1/>
+	<h1>Version</h1>
+	<settingsspacer1/>
+	<label id="forkVersion"/>
+	<settingsspacer1/>
 	<h1>Panel Rendering</h1>
 	<settingsspacer1/>
 	<div id="btPixelPerfectPanel" class="settings-checkboxwithlabel">

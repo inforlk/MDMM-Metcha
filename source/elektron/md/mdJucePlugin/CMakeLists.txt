@@ -14,6 +14,10 @@ if(MDMM_DIAGNOSTICS_DIRTY)
 endif()
 add_compile_definitions(MDMM_DIAGNOSTICS_REVISION="${MDMM_DIAGNOSTICS_REVISION}")
 
+# Shown in the settings, to tell this fork from the original plug-ins.
+set(MDMM_FORK_VERSION "1.0.0")
+add_compile_definitions(MDMM_FORK_VERSION="${MDMM_FORK_VERSION}")
+
 set(SOURCES
 	mdComputerKeyboard.cpp mdComputerKeyboard.h
 	mdController.cpp mdController.h
@@ -72,16 +76,34 @@ file(GLOB MM_SKIN_ASSETS CONFIGURE_DEPENDS
 	"skins/mmSfx60/*.png" "skins/mmSfx60/*.rml" "skins/mmSfx60/*.rcss"
 	"skins/mmSfx60/*.ttf" "skins/mmSfx60/*.lua")
 
+# The dark panels are the light ones with one more stylesheet, so they cannot drift apart.
+function(createDarkSkin _source _name _outVar)
+	set(input "${CMAKE_CURRENT_SOURCE_DIR}/skins/${_source}/${_source}.rml")
+	set(output "${CMAKE_CURRENT_BINARY_DIR}/skins/${_name}.rml")
+	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${input}")
+	file(READ "${input}" rml)
+	set(anchor "<link type=\"text/rcss\" href=\"elektron_materials.rcss\"/>")
+	string(FIND "${rml}" "${anchor}" position)
+	if(position EQUAL -1)
+		message(FATAL_ERROR "${input} has no place for the dark stylesheet")
+	endif()
+	string(REPLACE "${anchor}" "${anchor}\n\t\t<link type=\"text/rcss\" href=\"${_name}.rcss\"/>" rml "${rml}")
+	file(GENERATE OUTPUT "${output}" CONTENT "${rml}")
+	set(${_outVar} "${output}" "skins/${_name}/${_name}.rcss" PARENT_SCOPE)
+endfunction()
+createDarkSkin(mdDefault mdDark MD_DARK_ASSETS)
+createDarkSkin(mmSfx60 mmDark MM_DARK_ASSETS)
+
 juce_add_binary_data(mdJucePlugin_BinaryData SOURCES
 	${COMMON_ASSETS} "tus_settings_gui_Machinedrum.rml"
 	"tus_settings_panelmidi_Machinedrum.rml"
 	"tus_settings_keyboard_Machinedrum.rml"
-	"tus_settings_dspaudio_Machinedrum.rml" ${MD_SKIN_ASSETS})
+	"tus_settings_dspaudio_Machinedrum.rml" ${MD_SKIN_ASSETS} ${MD_DARK_ASSETS})
 juce_add_binary_data(mmJucePlugin_BinaryData SOURCES
 	${COMMON_ASSETS} "tus_settings_gui_Monomachine.rml"
 	"tus_settings_panelmidi_Monomachine.rml"
 	"tus_settings_keyboard_Monomachine.rml"
-	"tus_settings_dspaudio_Monomachine.rml" ${MM_SKIN_ASSETS})
+	"tus_settings_dspaudio_Monomachine.rml" ${MM_SKIN_ASSETS} ${MM_DARK_ASSETS})
 
 if(APPLE)
 	list(APPEND SOURCES mdPanelKeyboard_mac.mm)

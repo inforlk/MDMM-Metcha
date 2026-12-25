@@ -83,7 +83,7 @@ if (-not $TestOnly) {
         '-Dgearmulator_BUILD_FX_PLUGIN=OFF',
         '-Dgearmulator_BUILD_JUCEPLUGIN_VST2=OFF',
         '-Dgearmulator_BUILD_JUCEPLUGIN_VST3=ON',
-        '-Dgearmulator_BUILD_JUCEPLUGIN_CLAP=OFF',
+        '-Dgearmulator_BUILD_JUCEPLUGIN_CLAP=ON',
         '-Dgearmulator_BUILD_JUCEPLUGIN_LV2=OFF',
         '-Dgearmulator_BUILD_JUCEPLUGIN_AU=OFF',
         '-Dgearmulator_BUILD_JUCEPLUGIN_Standalone=ON',
@@ -130,6 +130,8 @@ if (-not $TestOnly) {
     $targets = @(
         'mdJucePlugin_VST3',
         'mmJucePlugin_VST3',
+        'mdJucePlugin_CLAP',
+        'mmJucePlugin_CLAP',
         'mdJucePlugin_Standalone',
         'mmJucePlugin_Standalone',
         'pluginTester'
@@ -186,6 +188,8 @@ if (@($configuredPgo).Count -ne 1 -or $configuredPgo.Matches[0].Groups[1].Value 
 $productRoot = Join-Path $SourceDir "bin\plugins\$Configuration"
 $mdVst3 = Get-Item -LiteralPath (Join-Path $productRoot 'VST3\Gearmulator MD.vst3')
 $mmVst3 = Get-Item -LiteralPath (Join-Path $productRoot 'VST3\Gearmulator MM.vst3')
+$mdClap = Get-Item -LiteralPath (Join-Path $productRoot 'CLAP\Gearmulator MD.clap')
+$mmClap = Get-Item -LiteralPath (Join-Path $productRoot 'CLAP\Gearmulator MM.clap')
 $mdStandalone = Get-Item -LiteralPath (Join-Path $productRoot 'Standalone\Gearmulator MD.exe')
 $mmStandalone = Get-Item -LiteralPath (Join-Path $productRoot 'Standalone\Gearmulator MM.exe')
 $pluginTester = Find-ExactlyOne -Kind 'VST3 host' -Candidates @(
@@ -232,7 +236,7 @@ if ($PgoMode -eq 'generate') {
     return
 }
 
-$artifacts = @($mdVst3, $mmVst3, $mdStandalone, $mmStandalone)
+$artifacts = @($mdVst3, $mmVst3, $mdClap, $mmClap, $mdStandalone, $mmStandalone)
 $forbiddenPayloads = @(
     Get-ChildItem -LiteralPath $artifacts.FullName -Recurse -File -ErrorAction SilentlyContinue |
         Where-Object { $_.Extension -match '^\.(bin|rom|nvram|syx|wav|pgc|pgd|gcda|profraw|profdata)$' }
@@ -312,7 +316,8 @@ try {
             Copy-Item -LiteralPath $resources -Destination $contents -Recurse
         }
     }
-    Copy-Item -LiteralPath $mdStandalone.FullName, $mmStandalone.FullName,
+    Copy-Item -LiteralPath $mdClap.FullName, $mmClap.FullName,
+        $mdStandalone.FullName, $mmStandalone.FullName,
         (Join-Path $SourceDir 'LICENSE.md') -Destination $packageStage
     Compress-Archive -LiteralPath @(Get-ChildItem -LiteralPath $packageStage |
         ForEach-Object FullName) -DestinationPath $zipPath -CompressionLevel Optimal

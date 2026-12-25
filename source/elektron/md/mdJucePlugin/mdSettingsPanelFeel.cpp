@@ -19,6 +19,12 @@ namespace mdJucePlugin
 {
 	SettingsPanelFeel::SettingsPanelFeel(Editor& _editor, Rml::Element* _root) : m_editor(_editor)
 	{
+		if(auto* const version = juceRmlUi::helper::findChild(_root, "forkVersion", false))
+			version->SetInnerRML(std::string("MDMM-Metcha ")
+				+ (static_cast<AudioPluginAudioProcessor&>(m_editor.getProcessor()).getModel()
+					== md::MachineModel::Monomachine ? "Monomachine" : "Machinedrum")
+				+ " " MDMM_FORK_VERSION " (" MDMM_DIAGNOSTICS_REVISION
+				"), a modified version of gearmulator-md-mm by joelanders");
 		jucePluginEditorLib::SettingsPlugin::createToggleButton(_root, "btPixelPerfectPanel",
 			m_editor.getProcessor().getConfig(), PixelPerfectPanel::configKey, [this](bool)
 			{

@@ -1,0 +1,45 @@
+/* Dark faceplate. Loaded last: colours only, no geometry. */
+body { background-color: #1d1f23; color: #c9cac5; }
+.mdChassis, .mmChassis { background-color: #1d1f23; border-color: #0c0d0f; }
+.elektronAluminumPanel { decorator: horizontal-gradient(#ffffff0a #00000018); }
+.elektronPanelGroove { box-shadow: #ffffff14 1dp 1dp 0dp 0dp, #00000060 -1dp -1dp 0dp 0dp; }
+
+.elektronPanelLabel, .elektronMiniLabel, .elektronStatusLabel, .elektronScalePageLabel { color: #c9cac5; }
+.elektronActionLabel, .elektronPanel .elektronActionLabel { color: #a9aeb6; }
+
+.elektronButton { background-color: #3a3e44; border-color: #08090a; }
+.elektronButton:hover { background-color: #50555c; }
+.elektronKey--light { border-color: #08090a; }
+.elektronSecondary { background-color: #4c5159; color: #f3ece0; }
+.elektronFunctionBezel { background-color: #4c5159; border-color: #7b818a; }
+.elektronScaleRule { border-left-color: #7b818a; border-right-color: #7b818a; }
+.elektronScaleRule > .elektronInterruptedRuleRail { background-color: #7b818a; }
+
+.mdPortLabel { color: #a9aeb6; }
+.mdPrintedGuide, .mdPortGuide, .mdTitleRule > .elektronInterruptedRuleRail { background-color: #7b818a; }
+.mdTitleRule { border-left-color: #7b818a; border-right-color: #7b818a; }
+.mdScrew { image-color: #7c8087; }
+.mdScrewSlot { background-color: #24262a; }
+.mdRuleV { background-color: #0c0d0f; }
+.mdRuleHShadow { background-color: #0c0d0f; }
+.mdRuleHHighlight { background-color: #34373c; }
+.mdModeLabel, .mdBankLetter, .mdYesNoLabel, .mdDataPageLabel, .mdTitleRuleCaption,
+.elektronSecondary.plain { color: #c9cac5; }
+.mdKnobLabel, #altLfo { background-color: #4c5159; color: #f3ece0; }
+.mdDrumName { border-color: #5c6067; color: #c9cac5; }
+.mdTrigLegend { background-color: #2c2f34; border-color: #5c6067; color: #d8d9d4; }
+.mdTrigLegend.primary { background-color: #4c5159; border-color: #4c5159; color: #f3ece0; }
+.mdVerticalLabel { color: #a5a7a3; }
+.mdScreenPanel { background-color: #101113; border-color: #060607; }
+.mdScreenStripe { background-color: #2c2f34; }
+.mdFunctionButton, .mdYesNo, .mdStop { background-color: #b4b5ae; border-color: #08090a; }
+.mdRecord { background-color: #c94d3a; border-color: #4d1b14; }
+.mdPlayIcon { image-color: #c9cac5; }
+.mdStopIcon { background-color: #c9cac5; }
+.mdTrig { background-color: #3a3e44; border-color: #08090a; }
+.mdTrig:hover { background-color: #50555c; }
+.mdStepLed, .mdModeLed, .mdSequencerLed, .mdTempoLed, .mdDrumLed { image-color: #5e2e26; }
+.mdModeDot, .mdBankIndicator, .mdScaleDot { image-color: #57534a; }
+.mdStepLed.lit, .mdModeLed.lit, .mdSequencerLed.lit, .mdDrumLed.lit,
+.mdModeDot.lit, .mdBankIndicator.lit, .mdTempoLed.lit, .mdScaleDot.lit { image-color: #ff6a47; }
+.elektronMasterMark { background-color: #7b818a; }
