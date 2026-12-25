@@ -102,8 +102,8 @@ Windows and scan for plug-ins again:
 | Standalone | `Gearmulator MD.exe`, `Gearmulator MM.exe` | any folder |
 
 The files keep their original names, so they replace the original plug-ins, and projects made with
-the original VST3 open with this version. See the [original README](README.gearmulator-md-mm.md)
-for how to set up your firmware.
+the original VST3 open with this version. Your own firmware goes, as in the original, in the `roms`
+folder of `Documents\Gearmulator Preview\Machinedrum` or `Documents\Gearmulator Preview\Monomachine`.
 
 ## Building from source
 
