@@ -10,22 +10,19 @@ other than 44.1 kHz.
 There are two plug-ins. Your DAW shows them as **MDMM-Metcha Machinedrum** and
 **MDMM-Metcha Monomachine**.
 
-**Machinedrum**
+Each one has a **light** and a **dark** panel. Switch between them with a right-click, **Panel**.
 
-![Machinedrum, dark panel](doc/mdmm-metcha/machinedrum-dark.png)
-
-**Monomachine**
-
-![Monomachine, dark panel](doc/mdmm-metcha/monomachine-dark.png)
-
-<details>
-<summary>The original light panels are still there</summary>
+### Machinedrum
 
 ![Machinedrum, light panel](doc/mdmm-metcha/machinedrum.png)
 
+![Machinedrum, dark panel](doc/mdmm-metcha/machinedrum-dark.png)
+
+### Monomachine
+
 ![Monomachine, light panel](doc/mdmm-metcha/monomachine.png)
 
-</details>
+![Monomachine, dark panel](doc/mdmm-metcha/monomachine-dark.png)
 
 📖 **Original project:** [README](README.gearmulator-md-mm.md) · [Downloads](https://github.com/joelanders/gearmulator-md-mm/releases)
 
