@@ -705,3 +705,5 @@
 
 /* So are the menus. */
 .menubox { font-size: 11dp; }
+/* The same tick with a margin: check.png fills the height of the line. */
+.menuitem:checked { decorator: image(check_small.png contain left); }

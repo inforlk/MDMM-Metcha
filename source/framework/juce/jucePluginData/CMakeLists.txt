@@ -9,6 +9,7 @@ set(DATASOURCES
 	arrow_down.png
 	arrow_left.png
 	check.png
+	check_small.png
 	chevron_right.png
 	circle.png
 	circle_border.png
