@@ -511,26 +511,28 @@ namespace mdJucePlugin
 		return true;
 	}
 
+	namespace
+	{
+		template<typename T> synthLib::SMidiEvent sysexEvent(const T& _body)
+		{
+			synthLib::SMidiEvent event(synthLib::MidiEventSource::Editor);
+			event.sysex.push_back(0xf0);
+			event.sysex.insert(event.sysex.end(), _body.begin(), _body.end());
+			event.sysex.push_back(0xf7);
+			return event;
+		}
+	}
+
 	void Controller::setTempo(const int _bpmTimes24)
 	{
-		const auto body = md::midiProtocol::setTempo(m_model, _bpmTimes24);
-		synthLib::SMidiEvent event(synthLib::MidiEventSource::Editor);
-		event.sysex.push_back(0xf0);
-		event.sysex.insert(event.sysex.end(), body.begin(), body.end());
-		event.sysex.push_back(0xf7);
-		sendMidiEvent(event);
+		sendMidiEvent(sysexEvent(md::midiProtocol::setTempo(m_model, _bpmTimes24)));
 	}
 
 	void Controller::assignMachine(const int _track, const int _machine)
 	{
 		if(_track < 0 || _track > 15 || _machine < 0 || _machine > 255)
 			return;
-		const auto body = md::midiProtocol::assignMachine(m_model, _track, _machine, false);
-		synthLib::SMidiEvent event(synthLib::MidiEventSource::Editor);
-		event.sysex.push_back(0xf0);
-		event.sysex.insert(event.sysex.end(), body.begin(), body.end());
-		event.sysex.push_back(0xf7);
-		sendMidiEvent(event);
+		sendMidiEvent(sysexEvent(md::midiProtocol::assignMachine(m_model, _track, _machine, false)));
 		// The panel's own copy of the kit follows.
 		requestKitState();
 	}
@@ -539,13 +541,14 @@ namespace mdJucePlugin
 	{
 		if(_pattern < 0 || _pattern > 127)
 			return;
-		const auto body = md::midiProtocol::selectPattern(m_model, _pattern);
-		synthLib::SMidiEvent event(synthLib::MidiEventSource::Editor);
-		event.sysex.push_back(0xf0);
-		event.sysex.insert(event.sysex.end(), body.begin(), body.end());
-		event.sysex.push_back(0xf7);
-		sendMidiEvent(event);
+		sendMidiEvent(sysexEvent(md::midiProtocol::selectPattern(m_model, _pattern)));
 		// The pattern brings its kit, as a SET STATUS from outside does.
+		requestKitState();
+	}
+
+	void Controller::loadKit(const int _kit)
+	{
+		sendMidiEvent(sysexEvent(md::midiProtocol::loadKit(m_model, _kit)));
 		requestKitState();
 	}
 

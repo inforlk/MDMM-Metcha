@@ -76,28 +76,29 @@ namespace mdJucePlugin
 		{
 			startup.addEntry(_text.toStdString(), true, _name == selected, [this, &processor, _name]
 			{
-				juce::String error;
-				if(!processor.selectStartupMemory(_name, error))
-					showStartupMemoryError(error);
+				run([&processor](const juce::String& _n, juce::String& _e)
+					{ return processor.selectStartupMemory(_n, _e); }, _name);
 			});
 		};
 		addSelection("Factory memory", {});
 		for(const auto& name : names)
 			addSelection(name, name);
 		startup.addSeparator();
-		// Native windows open after the Rml menu has closed.
-		startup.addEntry("Save this machine's memory as...", [this]
+		startup.addEntry("Save this machine's memory as...", [this, &processor, selected]
 		{
-			juce::MessageManager::callAsync([this] { chooseStartupMemoryName(); });
+			chooseName("Name this memory", processor.getStartupMemoryFolder(), ".state",
+				selected.isEmpty() ? juce::String("My memory") : selected,
+				[&processor](const juce::String& _n, juce::String& _e) { return processor.saveStartupMemory(_n, _e); });
 		});
 		if(!names.isEmpty())
 		{
 			juceRmlUi::Menu remove;
 			for(const auto& name : names)
 			{
-				remove.addEntry(name.toStdString(), [this, name]
+				remove.addEntry(name.toStdString(), [this, &processor, name]
 				{
-					juce::MessageManager::callAsync([this, name] { confirmStartupMemoryRemoval(name); });
+					confirmRemoval("startup memory", name, [&processor](const juce::String& _n, juce::String& _e)
+						{ return processor.deleteStartupMemory(_n, _e); });
 				});
 			}
 			startup.addSubMenu("Delete", std::move(remove));
@@ -105,58 +106,101 @@ namespace mdJucePlugin
 		_menu.addSubMenu("New instances start with", std::move(startup));
 	}
 
-	void PluginEditorState::showStartupMemoryError(const juce::String& _error) const
+	void PluginEditorState::addKitMenu(juceRmlUi::Menu& _menu)
+	{
+		auto& processor = static_cast<AudioPluginAudioProcessor&>(m_processor);
+		const auto ready = processor.isKitLibraryReady();
+		const auto names = processor.getKits();
+		juceRmlUi::Menu kits;
+		kits.addEntry("Save this kit as...", ready, false, [this, &processor]
+		{
+			const auto current = processor.getCurrentKitName();
+			chooseName("Name this kit", processor.getKitFolder(), ".kit",
+				current.isEmpty() ? juce::String("My kit") : current,
+				[&processor](const juce::String& _n, juce::String& _e) { return processor.saveKit(_n, _e); });
+		});
+		kits.addEntry("Undo the last kit load", ready && processor.canUndoKitLoad(), false, [this, &processor]
+		{
+			run([&processor](const juce::String&, juce::String& _e) { return processor.undoKitLoad(_e); }, {});
+		});
+		if(!names.isEmpty())
+		{
+			kits.addSeparator();
+			juceRmlUi::Menu remove;
+			for(const auto& name : names)
+			{
+				kits.addEntry(name.toStdString(), ready, false, [this, &processor, name]
+				{
+					run([&processor](const juce::String& _n, juce::String& _e)
+						{ return processor.loadKit(_n, _e); }, name);
+				});
+				remove.addEntry(name.toStdString(), [this, &processor, name]
+				{
+					confirmRemoval("kit", name, [&processor](const juce::String& _n, juce::String& _e)
+						{ return processor.deleteKit(_n, _e); });
+				});
+			}
+			kits.addSeparator();
+			kits.addSubMenu("Delete", std::move(remove));
+		}
+		_menu.addSubMenu("Kits", std::move(kits));
+	}
+
+	void PluginEditorState::showError(const juce::String& _error) const
 	{
 		genericUI::MessageBox::showOk(genericUI::MessageBox::Icon::Warning,
 			m_processor.getProperties().name, _error.toStdString(), getUiRoot());
 	}
 
-	void PluginEditorState::chooseStartupMemoryName()
+	void PluginEditorState::run(const NamedAction& _action, const juce::String& _name) const
 	{
-		auto& processor = static_cast<AudioPluginAudioProcessor&>(m_processor);
-		const auto folder = processor.getStartupMemoryFolder();
-		folder.createDirectory();
-		const auto selected = processor.getSelectedStartupMemory();
-
-		genericUI::MessageBox::FileDialogDesc desc;
-		desc.title = "Name this memory";
-		desc.initialPath = folder.getChildFile((selected.isEmpty() ? juce::String("My memory") : selected)
-			+ ".state").getFullPathName().toStdString();
-		desc.patterns = "*.state";
-		desc.flags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
-			| juce::FileBrowserComponent::warnAboutOverwriting;
-		m_startupMemoryDialog = genericUI::MessageBox::showFileDialog(desc,
-			[this, &processor, folder](const std::vector<std::string>& _files)
-			{
-				if(_files.empty())
-					return;
-				const juce::File file(juce::String::fromUTF8(_files.front().c_str()));
-				if(file.getParentDirectory() != folder)
-				{
-					showStartupMemoryError("Startup memories have to stay in this folder:\n\n"
-						+ folder.getFullPathName());
-					return;
-				}
-				const auto name = file.hasFileExtension(".state")
-					? file.getFileNameWithoutExtension() : file.getFileName();
-				juce::String error;
-				if(!processor.saveStartupMemory(name, error))
-					showStartupMemoryError(error);
-			});
+		juce::String error;
+		if(!_action(_name, error) && error.isNotEmpty())
+			showError(error);
 	}
 
-	void PluginEditorState::confirmStartupMemoryRemoval(const juce::String& _name)
+	void PluginEditorState::chooseName(const juce::String& _title, const juce::File& _folder,
+		const juce::String& _extension, const juce::String& _suggestion, NamedAction _save)
 	{
-		genericUI::MessageBox::showYesNo(genericUI::MessageBox::Icon::Question, m_processor.getProperties().name,
-			"Delete the startup memory \"" + _name.toStdString() + "\"?",
-			[this, _name](const genericUI::MessageBox::Result _result)
-			{
-				if(_result != genericUI::MessageBox::Result::Yes)
-					return;
-				juce::String error;
-				if(!static_cast<AudioPluginAudioProcessor&>(m_processor).deleteStartupMemory(_name, error))
-					showStartupMemoryError(error);
-			});
+		juce::MessageManager::callAsync([=, save = std::move(_save)]
+		{
+			_folder.createDirectory();
+			genericUI::MessageBox::FileDialogDesc desc;
+			desc.title = _title.toStdString();
+			desc.initialPath = _folder.getChildFile(_suggestion + _extension).getFullPathName().toStdString();
+			desc.patterns = "*" + _extension.toStdString();
+			desc.flags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+				| juce::FileBrowserComponent::warnAboutOverwriting;
+			m_nameDialog = genericUI::MessageBox::showFileDialog(desc,
+				[=](const std::vector<std::string>& _files)
+				{
+					if(_files.empty())
+						return;
+					const juce::File file(juce::String::fromUTF8(_files.front().c_str()));
+					if(file.getParentDirectory() != _folder)
+					{
+						showError("It has to stay in this folder to appear in the menu:\n\n"
+							+ _folder.getFullPathName());
+						return;
+					}
+					run(save, file.hasFileExtension(_extension)
+						? file.getFileNameWithoutExtension() : file.getFileName());
+				});
+		});
+	}
+
+	void PluginEditorState::confirmRemoval(const juce::String& _what, const juce::String& _name, NamedAction _delete)
+	{
+		juce::MessageManager::callAsync([=, remove = std::move(_delete)]
+		{
+			genericUI::MessageBox::showYesNo(genericUI::MessageBox::Icon::Question, m_processor.getProperties().name,
+				("Delete the " + _what + " \"" + _name + "\"?").toStdString(),
+				[=](const genericUI::MessageBox::Result _result)
+				{
+					if(_result == genericUI::MessageBox::Result::Yes)
+						run(remove, _name);
+				});
+		});
 	}
 
 	void PluginEditorState::addPanelMenu(juceRmlUi::Menu& _menu)
@@ -194,6 +238,7 @@ namespace mdJucePlugin
 				});
 			_menu.addSubMenu("RAM recording", std::move(ramRecording));
 		}
+		addKitMenu(_menu);
 		addStartupMemoryMenu(_menu);
 		addPanelMenu(_menu);
 		juceRmlUi::Menu diagnostics;

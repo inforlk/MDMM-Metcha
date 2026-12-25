@@ -646,7 +646,8 @@ namespace
 			&& centreHit(m, m.accentBox()).kind == HitKind::Accent && centreHit(m, m.tempoBox()).kind == HitKind::Tempo,
 			"the top bar's boxes");
 		require(m.tempoBox().right() < m.undoButton().x && m.accentBox().right() < m.followButtonX()
-			&& m.followButtonX() + 52 < m.tabsX() && m.tabsX() + 118 < m.tempoBox().x, "the boxes keep apart");
+			&& m.followButtonX() + 52 < m.tabsX() && m.tabsX() + 118 < m.midiButton().x
+			&& m.midiButton().right() < m.tempoBox().x, "the boxes keep apart");
 		require(m.speed() == 1 && std::string(SequencerModel::speedName(m.speed())) == "2x" && m.swing() == 58
 			&& m.accent() == 15 && m.tempo() == 2880, "the pattern's values");
 		const auto speed = m.speedEdit(5);

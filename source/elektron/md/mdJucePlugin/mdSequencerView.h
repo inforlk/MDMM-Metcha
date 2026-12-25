@@ -39,6 +39,7 @@ namespace mdJucePlugin
 	class SequencerView
 	{
 		friend struct SequencerViewTestAccess;
+		class MidiDragSource;
 
 	public:
 		// A panel key held down (_down true) or let go; the board's play button stands for Play and Stop.
@@ -92,6 +93,9 @@ namespace mdJucePlugin
 		void paintSlider(juce::Graphics& _g, const SequencerModel::Rect& _r, int _track, int _param, bool _hot) const;
 		void paintOpenButton(juce::Graphics& _g) const;
 		void showOpenButton(bool _show);
+		void createMidiButton();
+		void paintMidiButton(juce::Graphics& _g) const;
+		std::string writeMidiFile() const;	// the shown pattern or its selected trigs; the path, empty if there is none
 		void paintMenu(juce::Graphics& _g) const;
 		void onKeyDown(Rml::Event& _event);
 		void applyRestore(const SequencerModel::Restore& _restore);
@@ -147,6 +151,11 @@ namespace mdJucePlugin
 		juceRmlUi::ElemCanvas* m_canvas = nullptr;
 		Rml::Element* m_openButton = nullptr;	// on the panel
 		juceRmlUi::ElemCanvas* m_openCanvas = nullptr;
+		Rml::Element* m_midiButton = nullptr;	// on the board: an element of its own, as RmlUi drags elements
+		juceRmlUi::ElemCanvas* m_midiCanvas = nullptr;
+		std::unique_ptr<MidiDragSource> m_midiDrag;
+		bool m_midiHot = false;
+		bool m_midiShown = true;
 		bool m_openShown = false;
 		bool m_openHot = false;
 		std::weak_ptr<md::RamBridge> m_bridge;

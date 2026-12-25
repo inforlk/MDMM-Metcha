@@ -36,6 +36,7 @@ set(SOURCES
 	mdProductSkinPolicy.h
 	mdProductSkins.h
 	mdMachineTable.cpp mdMachineTable.h
+	mdPatternMidi.cpp mdPatternMidi.h
 	mdSequencerModel.cpp mdSequencerModel.h
 	mdSequencerView.cpp mdSequencerView.h
 	mdPluginProcessor.cpp mdPluginProcessor.h
@@ -491,4 +492,31 @@ if(BUILD_TESTING)
 		SKIP_RETURN_CODE 77
 		TIMEOUT 600)
 	set_property(TARGET mdStartupMemoryTest PROPERTY FOLDER "Elektron/test")
+
+	add_executable(mdPatternMidiTest mdPatternMidiTest.cpp)
+	target_link_libraries(mdPatternMidiTest PRIVATE
+		mdJucePlugin jucePluginEditorLib mdLib juce_plugin_modules
+		juce::juce_opengl)
+	target_include_directories(mdPatternMidiTest PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+	target_compile_definitions(mdPatternMidiTest PRIVATE
+		JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+	add_test(NAME mdPatternMidiTest COMMAND mdPatternMidiTest)
+	set_tests_properties(mdPatternMidiTest PROPERTIES LABELS "UnitTest;RAM")
+	set_property(TARGET mdPatternMidiTest PROPERTY FOLDER "Elektron/test")
+
+	add_executable(mdKitLibraryTest mdKitLibraryTest.cpp)
+	target_link_libraries(mdKitLibraryTest PRIVATE
+		mdJucePlugin jucePluginEditorLib mdLib juce_plugin_modules
+		juce::juce_opengl)
+	target_include_directories(mdKitLibraryTest PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+	target_compile_definitions(mdKitLibraryTest PRIVATE
+		JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+	add_test(NAME mdKitLibraryTest COMMAND mdKitLibraryTest)
+	set_tests_properties(mdKitLibraryTest PROPERTIES
+		LABELS "Integration;FirmwareTest"
+		SKIP_RETURN_CODE 77
+		TIMEOUT 600)
+	set_property(TARGET mdKitLibraryTest PROPERTY FOLDER "Elektron/test")
 endif()

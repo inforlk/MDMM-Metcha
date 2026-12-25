@@ -1,5 +1,9 @@
 #include "mdSequencerView.h"
 
+#include "mdPatternMidi.h"
+
+#include "juceRmlUi/rmlDragData.h"
+#include "juceRmlUi/rmlDragSource.h"
 #include "juceRmlUi/rmlElemCanvas.h"
 #include "juceRmlUi/rmlEventListener.h"
 #include "juceRmlUi/rmlHelper.h"
@@ -230,6 +234,38 @@ namespace mdJucePlugin
 		constexpr double g_muteTimeoutMilliseconds = 1000.0;
 	}
 
+	// The MIDI button: out of the window, its drag becomes the system's drag of a file.
+	class SequencerView::MidiDragSource : public juceRmlUi::DragSource
+	{
+	public:
+		MidiDragSource(const SequencerView& _view, Rml::Element* _element) : DragSource(_element), m_view(_view) {}
+
+		std::unique_ptr<juceRmlUi::DragData> createDragData() override
+		{
+			return std::make_unique<Data>(m_view);
+		}
+
+	private:
+		struct Data : juceRmlUi::DragData
+		{
+			explicit Data(const SequencerView& _view) : view(_view) {}
+			bool canExportAsFiles() const override { return true; }
+			bool getFilesForExport(std::vector<std::string>& _files, bool& _filesAreTemporary) override
+			{
+				// Kept in the temporary folder, as the host may read it after the drop.
+				_filesAreTemporary = false;
+				const auto file = view.writeMidiFile();
+				if(file.empty())
+					return false;
+				_files.push_back(file);
+				return true;
+			}
+			const SequencerView& view;
+		};
+
+		const SequencerView& m_view;
+	};
+
 	SequencerView::SequencerView(const md::MachineModel _model, Rml::Element& _body, Press _press, Close _close,
 		Open _open, SetKit _setKit, SetMute _setMute)
 		: m_body(_body)
@@ -278,6 +314,7 @@ namespace mdJucePlugin
 			if(m_gesture == Gesture::None)
 				setHover({});
 		});
+		createMidiButton();
 		// Undo and redo keys reach the document, as nothing on the board takes the focus.
 		juceRmlUi::EventListener::Add(doc, Rml::EventId::Keydown, [this](Rml::Event& _e) { onKeyDown(_e); });
 
@@ -426,8 +463,85 @@ namespace mdJucePlugin
 
 	void SequencerView::repaint()
 	{
-		if(m_canvas && m_open)
-			m_canvas->repaint();
+		if(!m_canvas || !m_open)
+			return;
+		m_canvas->repaint();
+		// Under what opens over the board, as it is not part of the board's canvas.
+		const auto show = m_model.hasView() && !m_model.menuOpen() && !m_model.patternsOpen()
+			&& m_model.machinesTrack() < 0;
+		if(!m_midiButton || show == m_midiShown)
+			return;
+		m_midiShown = show;
+		if(show)
+			m_midiButton->RemoveProperty(Rml::PropertyId::Display);
+		else
+			m_midiButton->SetProperty(Rml::PropertyId::Display, Rml::Style::Display::None);
+	}
+
+	void SequencerView::createMidiButton()
+	{
+		const auto r = m_model.midiButton();
+		auto button = m_body.GetOwnerDocument()->CreateElement("div");
+		button->SetId("sequencerMidiButton");
+		button->SetProperty(Rml::PropertyId::Position, Rml::Style::Position::Absolute);
+		button->SetProperty(Rml::PropertyId::Left, Rml::Property(r.x, Rml::Unit::DP));
+		button->SetProperty(Rml::PropertyId::Top, Rml::Property(r.y, Rml::Unit::DP));
+		button->SetProperty(Rml::PropertyId::Width, Rml::Property(r.w, Rml::Unit::DP));
+		button->SetProperty(Rml::PropertyId::Height, Rml::Property(r.h, Rml::Unit::DP));
+		button->SetProperty(Rml::PropertyId::ZIndex, Rml::Property(1.0f, Rml::Unit::NUMBER));
+		m_midiButton = m_board->AppendChild(std::move(button));
+		m_midiCanvas = juceRmlUi::ElemCanvas::create(m_midiButton);
+		m_midiCanvas->setClearEveryFrame(true);
+		m_midiCanvas->SetProperty(Rml::PropertyId::Drag, Rml::Style::Drag::Drag);
+		m_midiCanvas->setRepaintGraphicsCallback([this](const juce::Image&, juce::Graphics& _g)
+		{
+			paintMidiButton(_g);
+		});
+		m_midiDrag = std::make_unique<MidiDragSource>(*this, m_midiCanvas);
+		const auto hot = [this](const bool _hot)
+		{
+			m_midiHot = _hot;
+			m_midiCanvas->repaint();
+		};
+		juceRmlUi::EventListener::Add(m_midiCanvas, Rml::EventId::Mouseover, [hot](Rml::Event&) { hot(true); });
+		juceRmlUi::EventListener::Add(m_midiCanvas, Rml::EventId::Mouseout, [hot](Rml::Event&) { hot(false); });
+	}
+
+	void SequencerView::paintMidiButton(juce::Graphics& _g) const
+	{
+		const auto size = m_midiCanvas->GetBox().GetSize(Rml::BoxArea::Content);
+		const auto button = m_model.midiButton();
+		if(size.x <= 0)
+			return;
+		juce::Graphics::ScopedSaveState state(_g);
+		_g.addTransform(juce::AffineTransform::scale(size.x / button.w));
+		const juce::Rectangle<float> r(0.0f, 0.0f, button.w, button.h);
+		_g.setColour(rgb(m_midiHot ? g_tabOn : g_button));
+		_g.fillRoundedRectangle(r, 4.0f);
+		// Two columns of dots: something to drag by.
+		_g.setColour(rgb(m_midiHot ? g_bright : g_off));
+		for(int i = 0; i < 6; ++i)
+			_g.fillEllipse(6.0f + static_cast<float>(i % 2) * 3.5f, 7.5f + static_cast<float>(i / 2) * 3.5f, 1.8f, 1.8f);
+		text(_g, "MIDI", r.withTrimmedLeft(10.0f), 12.0f, rgb(g_bright), juce::Justification::centred);
+	}
+
+	std::string SequencerView::writeMidiFile() const
+	{
+		PatternMidiSteps steps{};
+		for(const auto& trig : m_model.picked())
+			steps[static_cast<size_t>(trig.track)] |= uint64_t{1} << trig.step;
+		const auto& view = m_model.view();
+		const auto bytes = patternToMidi(m_model.model(), view, m_model.picked().empty() ? nullptr : &steps);
+		if(bytes.empty())
+			return {};
+		// The host names the clip after the file.
+		const auto name = juce::String(m_model.model() == md::MachineModel::Monomachine ? "MM " : "MD ")
+			+ juce::String(Model::patternName(view.pattern)) + " " + juce::String(view.kit.name.data()).trim();
+		const auto file = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("MDMM-Metcha")
+			.getChildFile(juce::File::createLegalFileName(name).trim() + ".mid");
+		if(file.getParentDirectory().createDirectory().failed() || !file.replaceWithData(bytes.data(), bytes.size()))
+			return {};
+		return file.getFullPathName().toStdString();
 	}
 
 	void SequencerView::paint(const juce::Image&, juce::Graphics& _g)

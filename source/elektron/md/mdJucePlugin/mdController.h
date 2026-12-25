@@ -78,6 +78,8 @@ namespace mdJucePlugin
 		// Makes the machine play a pattern, as its SET STATUS message does: at once while stopped, at the playing
 		// pattern's end while playing.
 		void selectPattern(int _pattern);
+		// Makes the machine load a stored kit, dropping unsaved edits of the live one.
+		void loadKit(int _kit);
 		// Sets the tempo the sequencer runs at, bpm x 24 (SET TEMPO).
 		void setTempo(int _bpmTimes24);
 		// Puts a machine on a track as the panel does (ASSIGN MACHINE), keeping the MD's effects and routing.

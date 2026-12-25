@@ -537,6 +537,7 @@ namespace mdJucePlugin
 		Rect scrollThumb() const;
 		Rect playButton() const;
 		Rect panelButton() const;
+		Rect midiButton() const;	// left of the tempo: dragged out of the window, the pattern as a MIDI file
 		Rect undoButton() const;	// left of the lock count
 		Rect redoButton() const;
 		float choiceX() const { return sliderX() + g_sliderWidth - 8.0f; }	// the sliders icon's centre, after solo

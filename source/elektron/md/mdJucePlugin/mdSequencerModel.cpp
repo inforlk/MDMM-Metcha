@@ -2123,6 +2123,12 @@ namespace mdJucePlugin
 		return {undo.x - 12.0f - 80.0f, undo.y, 80.0f, undo.h};
 	}
 
+	SequencerModel::Rect SequencerModel::midiButton() const
+	{
+		const auto undo = undoButton();
+		return {undo.x - 12.0f - 80.0f - 8.0f - 44.0f, undo.y, 44.0f, undo.h};
+	}
+
 	const char* SequencerModel::speedName(const int _speed)
 	{
 		static const char* const names[] = {"1x", "2x", "3/4x", "3/2x"};

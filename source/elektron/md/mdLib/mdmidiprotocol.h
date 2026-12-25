@@ -34,7 +34,7 @@ namespace md::midiProtocol
 	// Status parameter 0x02 is CURRENT KIT: the kit is loaded into the working kit, as LOAD KIT (0x58) does.
 	constexpr SysexBody loadKit(const MachineModel _model, const int _kit)
 	{
-		return setStatus(_model, 0x02, static_cast<uint8_t>(std::clamp(_kit, 0, 63)));
+		return setStatus(_model, 0x02, static_cast<uint8_t>(std::clamp(_kit, 0, _model == MachineModel::Monomachine ? 127 : 63)));
 	}
 
 	// Command 0x61 SET TEMPO: bpm x 24 in two 7-bit bytes. The sequencer runs at it at once. The MM leaves its stored

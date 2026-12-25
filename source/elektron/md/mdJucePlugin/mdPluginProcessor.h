@@ -72,6 +72,18 @@ namespace mdJucePlugin
 		bool selectStartupMemory(const juce::String& _name, juce::String& _error);
 		bool saveStartupMemory(const juce::String& _name, juce::String& _error);	// and select it
 		bool deleteStartupMemory(const juce::String& _name, juce::String& _error);
+
+		// A library of kits kept as files, shared by all projects. Loading one replaces the machine's current kit,
+		// stored and live, as a pattern change would otherwise bring the old one back.
+		bool isKitLibraryReady();	// the machine runs the firmware whose kit format is known, and is not busy
+		const juce::File& getKitFolder() const { return m_kitFolder; }
+		juce::StringArray getKits() const;
+		juce::String getCurrentKitName();
+		bool saveKit(const juce::String& _name, juce::String& _error);
+		bool loadKit(const juce::String& _name, juce::String& _error);
+		bool deleteKit(const juce::String& _name, juce::String& _error);
+		bool canUndoKitLoad() const;
+		bool undoKitLoad(juce::String& _error);
 		bool serviceFactoryInitialization();
 		bool serviceFormattedPlusDriveReboot();
 		bool serviceProjectStateRestore();
@@ -130,6 +142,8 @@ namespace mdJucePlugin
 	private:
 		void applyStartupMemory(md::Device& _device) const;
 		juce::File getStartupMemoryFile(const juce::String& _name) const;
+		// Calls _func(bridge, memory) under the device lock. False if the machine is not ready for it.
+		template<typename F> bool withKitMemory(const F& _func);
 		static BusesProperties createBusesProperties();
 		bool isBusesLayoutSupported(const BusesLayout& _layout) const override;
 		AudioPluginAudioProcessor(md::MachineModel _model,
@@ -171,6 +185,15 @@ namespace mdJucePlugin
 		const std::optional<std::string> m_rescueFolder;
 		// Not set when this instance has no data folder to keep startup memories in.
 		const juce::File m_startupMemoryFolder;
+		const juce::File m_kitFolder;
+		struct ReplacedKit
+		{
+			int slot = 0;
+			std::vector<uint8_t> stored;
+			std::vector<uint8_t> live;	// with its unsaved edits
+		};
+		mutable std::mutex m_replacedKitMutex;
+		std::optional<ReplacedKit> m_replacedKit;	// what the last kit load replaced
 		mutable std::mutex m_incomingStateMutex;
 		std::vector<uint8_t> m_incomingState;			// the last project handed to setStateInformation
 		std::optional<uint64_t> m_rescuedGeneration;	// restore generation the rescue file belongs to

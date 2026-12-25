@@ -71,6 +71,8 @@ namespace md
 		// which has no accent and keeps only the length.
 		uint32_t swingAmount, accentAmount, tempoMultiplier, scale;
 		uint32_t tempo;	// the tempo the sequencer runs at, bpm x 24, big-endian 16-bit
+		// The stored kits, one record after the other, and the live copy the machine plays in the same format.
+		uint32_t kits, kitRecords, kitRecordBytes, workingKitRecord, currentKit;
 	};
 
 	// The trig masks beside the plain trigs. The MM has no accent.
@@ -254,6 +256,12 @@ namespace md
 		static uint8_t mdAccentValue(int _level);
 		RamEditResult apply(RamBridgeMemory& _mem, const RamEdit& _edit);
 		// The pattern's records: the MM's one; the MD's two, then its entry of per-track accent, slide and swing.
+		// Kit records: _kit is a stored one, readLiveKit() the one playing, unsaved edits included. Writing a stored
+		// kit is not heard until the machine loads it (midiProtocol::loadKit).
+		int currentKit(RamBridgeMemory& _mem) const;
+		std::vector<uint8_t> readLiveKit(RamBridgeMemory& _mem) const;
+		std::vector<uint8_t> readStoredKit(RamBridgeMemory& _mem, int _kit) const;
+		bool writeStoredKit(RamBridgeMemory& _mem, int _kit, const std::vector<uint8_t>& _record) const;
 		std::vector<uint8_t> readPatternBytes(RamBridgeMemory& _mem, int _pattern) const;
 		void writePatternBytes(RamBridgeMemory& _mem, int _pattern, const std::vector<uint8_t>& _bytes);
 
