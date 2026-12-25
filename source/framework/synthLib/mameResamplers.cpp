@@ -205,7 +205,8 @@ namespace synthLib
         const double cutoff = std::min(fs / 2.0, ft / 2.0);
         auto set_filter = [this](const uint32_t i, const float v)
         {
-            m_coefficients[i % m_phases][i / m_phases] = v;
+            // Reversed, so that apply() reads the filter and the source in the same direction
+            m_coefficients[i % m_phases][m_orderPerLane - 1 - i / m_phases] = v;
         };
 
         const double wc = 2.0 * kPi * cutoff / (double(fs) * double(m_fsm) / double(1u << m_phaseShift));
@@ -321,16 +322,26 @@ namespace synthLib
         const size_t rangeSize = static_cast<size_t>(rangeEnd - rangeStart + 1);
 
         m_scratchBuffer.resize(rangeSize);
+        bool silent = true;
         for (size_t i = 0; i < rangeSize; ++i)
+        {
             m_scratchBuffer[i] = sample_at(src, srcBase, rangeStart + static_cast<int64_t>(i));
+            silent &= m_scratchBuffer[i] == 0.0f;
+        }
+
+        // Unused inputs and outputs are common, a filtered zero is still zero
+        if (silent)
+            return;
+
+        const uint32_t order = m_orderPerLane;
 
         for (uint32_t sample = 0; sample != samples; ++sample)
         {
             float acc = 0.0f;
             const float* filter = m_coefficients[phase >> m_phaseShift].data();
-            const size_t srcOff = static_cast<size_t>(s - rangeStart);
-            for (uint32_t k = 0; k != m_orderPerLane; ++k)
-                acc += filter[k] * m_scratchBuffer[srcOff - k];
+            const float* source = &m_scratchBuffer[static_cast<size_t>(s - rangeStart) + 1 - m_orderPerLane];
+            for (uint32_t k = 0; k != order; ++k)
+                acc += filter[k] * source[k];
             dest[sample] += acc * gain;
 
             phase += m_delta;
