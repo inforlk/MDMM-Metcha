@@ -695,3 +695,10 @@
 }
 /* Physical push feedback without additional panel controls. */
 .encoderPressed, .elektronEncoderControl.keyboardHeld { opacity: 0.75; }
+
+/* The settings are sized in em for much larger panels: at the default 16dp they fill this one. */
+.settings-parent .settings-root
+{
+	width: 62%;
+	font-size: 11dp;
+}
