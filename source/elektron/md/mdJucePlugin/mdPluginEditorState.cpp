@@ -238,6 +238,13 @@ namespace mdJucePlugin
 				});
 			_menu.addSubMenu("RAM recording", std::move(ramRecording));
 		}
+		const auto external = processor.isTempoExternal();
+		juceRmlUi::Menu tempo;
+		tempo.addEntry("Internal", external.has_value(), external == false,
+			[&processor] { processor.setTempoExternal(false); });
+		tempo.addEntry("External (DAW)", external.has_value(), external == true,
+			[&processor] { processor.setTempoExternal(true); });
+		_menu.addSubMenu("Tempo sync", std::move(tempo));
 		addKitMenu(_menu);
 		addStartupMemoryMenu(_menu);
 		addPanelMenu(_menu);

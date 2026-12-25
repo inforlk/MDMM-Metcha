@@ -37,6 +37,13 @@ namespace md::midiProtocol
 		return setStatus(_model, 0x02, static_cast<uint8_t>(std::clamp(_kit, 0, _model == MachineModel::Monomachine ? 127 : 63)));
 	}
 
+	// Status parameter 0x01 is CURRENT GLOBAL: the machine loads that slot of global settings, also when it is the one
+	// in use.
+	constexpr SysexBody loadGlobal(const MachineModel _model, const int _slot)
+	{
+		return setStatus(_model, 0x01, static_cast<uint8_t>(std::clamp(_slot, 0, 7)));
+	}
+
 	// Command 0x61 SET TEMPO: bpm x 24 in two 7-bit bytes. The sequencer runs at it at once. The MM leaves its stored
 	// copy, the one its global settings keep, at the old tempo.
 	constexpr SysexBody setTempo(const MachineModel _model, const int _bpmTimes24)

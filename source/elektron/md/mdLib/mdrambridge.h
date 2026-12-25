@@ -73,6 +73,9 @@ namespace md
 		uint32_t tempo;	// the tempo the sequencer runs at, bpm x 24, big-endian 16-bit
 		// The stored kits, one record after the other, and the live copy the machine plays in the same format.
 		uint32_t kits, kitRecords, kitRecordBytes, workingKitRecord, currentKit;
+		// The slot of the eight global settings in use, TEMPO IN in the first of them (0 internal, 1 external) and the
+		// distance to the next one's.
+		uint32_t currentGlobal, globalTempoIn, globalStride;
 	};
 
 	// The trig masks beside the plain trigs. The MM has no accent.
@@ -262,6 +265,12 @@ namespace md
 		std::vector<uint8_t> readLiveKit(RamBridgeMemory& _mem) const;
 		std::vector<uint8_t> readStoredKit(RamBridgeMemory& _mem, int _kit) const;
 		bool writeStoredKit(RamBridgeMemory& _mem, int _kit, const std::vector<uint8_t>& _record) const;
+
+		// TEMPO IN of the global settings in use: whether the sequencer follows MIDI clock. The machine acts on a
+		// write once it loads the settings again (midiProtocol::loadGlobal).
+		int currentGlobal(RamBridgeMemory& _mem) const;
+		bool readExternalTempo(RamBridgeMemory& _mem) const;
+		void writeExternalTempo(RamBridgeMemory& _mem, bool _external) const;
 		std::vector<uint8_t> readPatternBytes(RamBridgeMemory& _mem, int _pattern) const;
 		void writePatternBytes(RamBridgeMemory& _mem, int _pattern, const std::vector<uint8_t>& _bytes);
 

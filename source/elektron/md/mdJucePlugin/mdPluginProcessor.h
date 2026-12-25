@@ -84,6 +84,11 @@ namespace mdJucePlugin
 		bool deleteKit(const juce::String& _name, juce::String& _error);
 		bool canUndoKitLoad() const;
 		bool undoKitLoad(juce::String& _error);
+
+		// The machine's own TEMPO IN setting, part of its global settings and so of the project. Not set while the
+		// machine is starting, busy or runs a firmware whose memory is not known.
+		std::optional<bool> isTempoExternal();
+		bool setTempoExternal(bool _external);
 		bool serviceFactoryInitialization();
 		bool serviceFormattedPlusDriveReboot();
 		bool serviceProjectStateRestore();
@@ -143,7 +148,7 @@ namespace mdJucePlugin
 		void applyStartupMemory(md::Device& _device) const;
 		juce::File getStartupMemoryFile(const juce::String& _name) const;
 		// Calls _func(bridge, memory) under the device lock. False if the machine is not ready for it.
-		template<typename F> bool withKitMemory(const F& _func);
+		template<typename F> bool withPatchMemory(const F& _func);
 		static BusesProperties createBusesProperties();
 		bool isBusesLayoutSupported(const BusesLayout& _layout) const override;
 		AudioPluginAudioProcessor(md::MachineModel _model,

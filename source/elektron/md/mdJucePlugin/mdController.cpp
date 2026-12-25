@@ -546,6 +546,11 @@ namespace mdJucePlugin
 		requestKitState();
 	}
 
+	void Controller::loadGlobal(const int _slot)
+	{
+		sendMidiEvent(sysexEvent(md::midiProtocol::loadGlobal(m_model, _slot)));
+	}
+
 	void Controller::loadKit(const int _kit)
 	{
 		sendMidiEvent(sysexEvent(md::midiProtocol::loadKit(m_model, _kit)));

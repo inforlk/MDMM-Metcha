@@ -1613,7 +1613,7 @@ namespace mdJucePlugin
 		return !selected || selectStartupMemory({}, _error);
 	}
 
-	template<typename F> bool AudioPluginAudioProcessor::withKitMemory(const F& _func)
+	template<typename F> bool AudioPluginAudioProcessor::withPatchMemory(const F& _func)
 	{
 		return getPlugin().withDeviceLocked([&](synthLib::Device* const _device)
 		{
@@ -1633,7 +1633,7 @@ namespace mdJucePlugin
 	bool AudioPluginAudioProcessor::isKitLibraryReady()
 	{
 		return m_kitFolder != juce::File()
-			&& withKitMemory([](const md::RamBridge&, md::RamBridgeMemory&) { return true; });
+			&& withPatchMemory([](const md::RamBridge&, md::RamBridgeMemory&) { return true; });
 	}
 
 	juce::StringArray AudioPluginAudioProcessor::getKits() const
@@ -1650,7 +1650,7 @@ namespace mdJucePlugin
 	juce::String AudioPluginAudioProcessor::getCurrentKitName()
 	{
 		md::RamKitView kit;
-		if(!withKitMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+		if(!withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
 		{
 			_bridge.readKit(_memory, kit);
 			return true;
@@ -1668,7 +1668,7 @@ namespace mdJucePlugin
 			return false;
 		}
 		std::vector<uint8_t> record;
-		if(m_kitFolder == juce::File() || !withKitMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+		if(m_kitFolder == juce::File() || !withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
 		{
 			record = _bridge.readLiveKit(_memory);
 			return true;
@@ -1719,7 +1719,7 @@ namespace mdJucePlugin
 			return false;
 		}
 		ReplacedKit replaced;
-		if(!withKitMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+		if(!withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
 		{
 			replaced.slot = _bridge.currentKit(_memory);
 			replaced.stored = _bridge.readStoredKit(_memory, replaced.slot);
@@ -1753,7 +1753,7 @@ namespace mdJucePlugin
 		if(!replaced)
 			return false;
 		bool playing = false;
-		if(!withKitMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+		if(!withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
 		{
 			// Unsaved edits can only come back into the kit that is still playing.
 			playing = _bridge.currentKit(_memory) == replaced->slot;
@@ -1778,6 +1778,32 @@ namespace mdJucePlugin
 			return true;
 		_error = "Could not delete " + file.getFullPathName();
 		return false;
+	}
+
+	std::optional<bool> AudioPluginAudioProcessor::isTempoExternal()
+	{
+		bool external = false;
+		if(!withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+		{
+			external = _bridge.readExternalTempo(_memory);
+			return true;
+		}))
+			return std::nullopt;
+		return external;
+	}
+
+	bool AudioPluginAudioProcessor::setTempoExternal(const bool _external)
+	{
+		int slot = 0;
+		if(!withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+		{
+			slot = _bridge.currentGlobal(_memory);
+			_bridge.writeExternalTempo(_memory, _external);
+			return true;
+		}))
+			return false;
+		static_cast<Controller&>(getController()).loadGlobal(slot);
+		return true;
 	}
 
 	void AudioPluginAudioProcessor::setRamRecordingMode(md::RamRecordingMode _mode)

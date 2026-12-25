@@ -80,6 +80,8 @@ namespace mdJucePlugin
 		void selectPattern(int _pattern);
 		// Makes the machine load a stored kit, dropping unsaved edits of the live one.
 		void loadKit(int _kit);
+		// Makes the machine act on a slot of global settings as it is stored now.
+		void loadGlobal(int _slot);
 		// Sets the tempo the sequencer runs at, bpm x 24 (SET TEMPO).
 		void setTempo(int _bpmTimes24);
 		// Puts a machine on a track as the panel does (ASSIGN MACHINE), keeping the MD's effects and routing.
