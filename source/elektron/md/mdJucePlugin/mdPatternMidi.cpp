@@ -13,8 +13,9 @@ namespace mdJucePlugin
 		constexpr uint8_t g_noNote = 0xff;
 		constexpr int g_velocity = 100;
 
-		// What the MD's tracks answer to by MIDI after a factory reset.
-		constexpr std::array<uint8_t, 16> g_mdNotes{36, 38, 40, 41, 43, 45, 47, 48, 50, 52, 53, 55, 57, 59, 60, 62};
+		// Tracks 1-16 are notes 36-51: Hardware::pumpScheduledMidi() plays those on the MD's trig keys, before the
+		// machine's own MIDI map (36, 38, 40, 41...) sees them.
+		constexpr int g_mdFirstNote = 36;
 
 		bool isSet(const uint64_t _mask, const int _step)
 		{
@@ -65,7 +66,7 @@ namespace mdJucePlugin
 				if(!isSet(_view.trigs[t] & _steps, s))
 					continue;
 				const auto from = _timing.at(s, swung);
-				addNote(_out, 1, g_mdNotes[t], isSet(accents, s) ? accented : g_velocity, from,
+				addNote(_out, 1, g_mdFirstNote + _track, isSet(accents, s) ? accented : g_velocity, from,
 					std::min(from + _timing.step, s + 1 < _view.length ? _timing.at(s + 1, swung) : _timing.end));
 			}
 		}

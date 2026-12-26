@@ -72,7 +72,7 @@ namespace
 		view.swing = 60;
 		auto file = parse(mdJucePlugin::patternToMidi(md, view));
 		require(file.getNumTracks() == 1 && notes(file, 0) == std::vector<Note>{
-			{1, 36, 100, 0, 240}, {1, 36, 100, 288, 480}, {1, 36, 127, 960, 1200}, {1, 62, 100, 3600, 3840}},
+			{1, 36, 100, 0, 240}, {1, 36, 100, 288, 480}, {1, 36, 127, 960, 1200}, {1, 51, 100, 3600, 3840}},
 			"MD trigs, accent, swing or mute");
 		require(file.getTrack(0)->getEndTime() == 3840, "MD clip length");
 
@@ -81,7 +81,7 @@ namespace
 		view.tempoMultiplier = 1;
 		const mdJucePlugin::PatternMidiSteps steps{1u << 4 | 1, 0, 0, 1};
 		require(notes(parse(mdJucePlugin::patternToMidi(md, view, &steps)), 0) == std::vector<Note>{
-			{1, 36, 127, 0, 120}, {1, 41, 127, 0, 120}, {1, 36, 100, 480, 600}}, "MD selection at double speed");
+			{1, 36, 127, 0, 120}, {1, 39, 127, 0, 120}, {1, 36, 100, 480, 600}}, "MD selection at double speed");
 	}
 
 	void testMonomachine()

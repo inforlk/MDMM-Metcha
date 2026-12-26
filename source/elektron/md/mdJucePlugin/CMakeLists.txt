@@ -556,4 +556,19 @@ if(BUILD_TESTING)
 		SKIP_RETURN_CODE 77
 		TIMEOUT 600)
 	set_property(TARGET mdTempoSyncTest PROPERTY FOLDER "Elektron/test")
+
+	add_executable(mdPatternMidiFirmwareTest mdPatternMidiFirmwareTest.cpp mdPatternMidi.cpp)
+	target_link_libraries(mdPatternMidiFirmwareTest PRIVATE
+		mdJucePlugin jucePluginEditorLib mdLib juce_plugin_modules
+		juce::juce_opengl)
+	target_include_directories(mdPatternMidiFirmwareTest PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+	target_compile_definitions(mdPatternMidiFirmwareTest PRIVATE
+		JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+	add_test(NAME mdPatternMidiFirmwareTest COMMAND mdPatternMidiFirmwareTest)
+	set_tests_properties(mdPatternMidiFirmwareTest PROPERTIES
+		LABELS "Integration;FirmwareTest"
+		SKIP_RETURN_CODE 77
+		TIMEOUT 600)
+	set_property(TARGET mdPatternMidiFirmwareTest PROPERTY FOLDER "Elektron/test")
 endif()
