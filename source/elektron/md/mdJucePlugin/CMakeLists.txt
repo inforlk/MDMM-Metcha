@@ -431,6 +431,12 @@ if(BUILD_TESTING)
 		LABELS "Integration;FirmwareTest"
 		SKIP_RETURN_CODE 77)
 
+	add_md_automation_firmware_test(mdKnobAutomationFirmwareTest
+		mdKnobAutomationFirmwareTest.cpp)
+	add_test(NAME mdKnobAutomationFirmwareTest COMMAND mdKnobAutomationFirmwareTest)
+	set_tests_properties(mdKnobAutomationFirmwareTest PROPERTIES
+		LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 300)
+
 	add_md_automation_firmware_test(mdProgramChangeFirmwareTest
 		mdProgramChangeFirmwareTest.cpp)
 	add_test(NAME mdProgramChangeFirmwareTest COMMAND mdProgramChangeFirmwareTest)

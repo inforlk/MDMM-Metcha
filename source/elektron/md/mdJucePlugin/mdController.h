@@ -73,6 +73,11 @@ namespace mdJucePlugin
 		}
 		int getLastFirmwareKitValue(const pluginLib::Parameter& _parameter) const;
 		void requestAutomationState();
+		// The panel turned one of its knobs: the controller changes the machine reports next are the user's own.
+		void panelEncoderTurned()
+		{
+			m_panelEncoderTurnedMs.store(milliseconds(), std::memory_order_release);
+		}
 		// Mutes or unmutes a track as the machine's own mute does. False until the machine's base channel is known.
 		bool sendTrackMute(int _track, bool _muted);
 		// Makes the machine play a pattern, as its SET STATUS message does: at once while stopped, at the playing
@@ -168,6 +173,11 @@ namespace mdJucePlugin
 		void sendMissingSynchronizationRequests();
 		void sendSynchronizationRequest(const pluginLib::SysEx& _message) const;
 		static uint64_t milliseconds();
+		// Tells the host that the user holds this parameter's knob, until it has rested for a moment.
+		void touchParameter(pluginLib::Parameter& _parameter);
+		void releaseTouchedParameters();
+		// Names the synthesis parameters after the knobs of the machines on the tracks.
+		void updateParameterNames();
 
 		const md::MachineModel m_model;
 		std::atomic<uint8_t> m_baseChannel{0x7f};
@@ -175,6 +185,10 @@ namespace mdJucePlugin
 		std::atomic<bool> m_haveKit{false};
 		std::atomic<bool> m_automationReady{false};
 		std::atomic<uint64_t> m_lastStatePollMs{0};
+		std::atomic<uint64_t> m_panelEncoderTurnedMs{0};
+		// Message thread only: the parameters with an open change gesture and when their knob last moved.
+		std::map<pluginLib::Parameter*, uint64_t> m_touchedParameters;
+		uint64_t m_lastNameUpdateMs = 0;
 		std::atomic<uint64_t> m_kitDumpRequestRevision{0};
 		std::atomic<bool> m_forceApplyRequestedKitDump{false};
 		// Unfulfilled baseline/reload intent survives retry status barriers and

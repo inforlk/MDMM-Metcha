@@ -1,5 +1,6 @@
 #include "mdController.h"
 
+#include "mdMachineTable.h"
 #include "mdPluginProcessor.h"
 #include "mdLib/mdautomation.h"
 #include "mdLib/mddevice.h"
@@ -19,13 +20,51 @@ namespace mdJucePlugin
 		constexpr uint8_t g_snapshotComplete = 1u << 0;
 		constexpr uint8_t g_snapshotEntryPending = 1u << 0;
 
+		// The firmware reports a turned knob within a few milliseconds.
+		constexpr uint64_t g_panelTurnMs = 1000;
+		constexpr uint64_t g_knobRestMs = 400;
+		constexpr uint64_t g_nameUpdateMs = 1000;
+
+		constexpr const char* g_mdTracks[] = {"BD", "SD", "HT", "MT", "LT", "CP", "RS", "CB", "CH", "OH", "RC", "CC",
+			"M1", "M2", "M3", "M4"};
+
+		bool isMessageThread()
+		{
+			const auto* const messageManager = juce::MessageManager::getInstanceWithoutCreating();
+			return messageManager != nullptr && messageManager->isThisTheMessageThread();
+		}
+
 		class AutomationParameter final : public pluginLib::Parameter
 		{
 		public:
-			using pluginLib::Parameter::Parameter;
+			AutomationParameter(pluginLib::Controller& _controller, const pluginLib::Description& _description,
+				const uint8_t _part, const int _uid, const PartFormatter& _formatter, const md::MachineModel _model)
+				: Parameter(_controller, _description, _part, _uid, _formatter)
+				, m_track(_model == md::MachineModel::Machinedrum && _part < std::size(g_mdTracks)
+					? juce::String(g_mdTracks[_part]) : "Track " + juce::String(_part + 1))
+			{
+			}
+
+			// Only the name follows the machine: hosts find a parameter by its ID, which never changes.
+			juce::String getName(const int _maximumLength) const override
+			{
+				const auto* const knob = m_knob.load(std::memory_order_acquire);
+				return (m_track + " " + (knob ? juce::String::fromUTF8(knob) : juce::String(getDescription().displayName)))
+					.substring(0, _maximumLength);
+			}
+
+			// A static string, or nullptr for the parameter's general name. True if the name changed.
+			bool setKnob(const char* const _knob)
+			{
+				return m_knob.exchange(_knob, std::memory_order_acq_rel) != _knob;
+			}
 
 		protected:
 			bool shouldSendRepeatedHostValues() const override { return true; }
+
+		private:
+			const juce::String m_track;
+			std::atomic<const char*> m_knob{nullptr};
 		};
 
 		pluginLib::SysEx toPluginSysex(
@@ -97,7 +136,7 @@ namespace mdJucePlugin
 		const int _uid, const pluginLib::Parameter::PartFormatter& _formatter)
 	{
 		return new AutomationParameter(_controller, _description, _part, _uid,
-			_formatter);
+			_formatter, m_model);
 	}
 
 	void Controller::onStateLoaded()
@@ -337,8 +376,62 @@ namespace mdJucePlugin
 		sendMidiEvent(event);
 	}
 
+	void Controller::touchParameter(pluginLib::Parameter& _parameter)
+	{
+		const auto [it, added] = m_touchedParameters.insert_or_assign(&_parameter, milliseconds());
+		if(added)
+			it->first->pushChangeGesture();
+	}
+
+	void Controller::releaseTouchedParameters()
+	{
+		const auto now = milliseconds();
+		for(auto it = m_touchedParameters.begin(); it != m_touchedParameters.end();)
+		{
+			if(now - it->second < g_knobRestMs)
+			{
+				++it;
+				continue;
+			}
+			auto* const parameter = it->first;
+			it = m_touchedParameters.erase(it);
+			parameter->popChangeGesture();
+		}
+	}
+
+	void Controller::updateParameterNames()
+	{
+		const auto now = milliseconds();
+		if(now - m_lastNameUpdateMs < g_nameUpdateMs)
+			return;
+		m_lastNameUpdateMs = now;
+		std::array<uint16_t, 16> machines{};
+		if(!dynamic_cast<AudioPluginAudioProcessor&>(getProcessor()).readTrackMachines(machines))
+			return;
+		bool changed = false;
+		for(const auto& [address, parameters] : getExposedParameters())
+		{
+			if(address.page != 0 || address.partNum >= machines.size() || address.paramNum >= 8)
+				continue;
+			const auto* const machine = findMachine(m_model, machines[address.partNum]);
+			for(auto* const parameter : parameters)
+			{
+				if(auto* const automation = dynamic_cast<AutomationParameter*>(parameter))
+					changed |= automation->setKnob(machine ? machine->knobs[address.paramNum] : nullptr);
+			}
+		}
+		if(changed)
+			getProcessor().updateHostDisplay(
+				juce::AudioProcessorListener::ChangeDetails().withParameterInfoChanged(true));
+	}
+
 	void Controller::onControllerTimer()
 	{
+		if(isMessageThread())
+		{
+			releaseTouchedParameters();
+			updateParameterNames();
+		}
 		const std::lock_guard synchronizationLock(m_synchronizationLock);
 		// The same protocol service also runs from an offline render callback, which
 		// is non-realtime but is not necessarily JUCE's message thread. Keep editor
@@ -1000,8 +1093,15 @@ namespace mdJucePlugin
 		const auto value = publishFirmwareValue(
 			{change->page, change->track, change->index}, change->value);
 		const auto origin = midiEventSourceToParameterOrigin(_event.source);
+		// Hosts offer a control for automation, and record it, when the user is said to hold it.
+		const bool panel = _event.source == synthLib::MidiEventSource::Device && isMessageThread()
+			&& milliseconds() - m_panelEncoderTurnedMs.load(std::memory_order_acquire) < g_panelTurnMs;
 		for(auto* const parameter : parameters)
+		{
+			if(panel)
+				touchParameter(*parameter);
 			parameter->setValueFromSynth(value, origin);
+		}
 		return true;
 	}
 

@@ -78,6 +78,8 @@ namespace mdJucePlugin
 		bool isKitLibraryReady();	// the machine runs the firmware whose kit format is known, and is not busy
 		const juce::File& getKitFolder() const { return m_kitFolder; }
 		juce::StringArray getKits() const;
+		// The machine id on each track. False while the machine starts or is busy, or for an OS without known addresses.
+		bool readTrackMachines(std::array<uint16_t, 16>& _machines);
 		juce::String getCurrentKitName();
 		bool saveKit(const juce::String& _name, juce::String& _error);
 		bool loadKit(const juce::String& _name, juce::String& _error);

@@ -941,6 +941,12 @@ namespace mdJucePlugin
 				return device->sendPanelEvent(_command, _argument);
 			});
 		diagnostics.endPanelInput(token, model, _command, _argument, accepted);
+		if(accepted && _command >= md::panelEncoderCommand(m_model, md::PanelEncoder::DataEntryA)
+			&& _command <= md::panelEncoderCommand(m_model, md::PanelEncoder::Level))
+		{
+			if(auto* const controller = dynamic_cast<Controller*>(&getController()))
+				controller->panelEncoderTurned();
+		}
 		return accepted;
 	}
 
@@ -1645,6 +1651,17 @@ namespace mdJucePlugin
 			names.add(file.getFileNameWithoutExtension());
 		names.sortNatural();
 		return names;
+	}
+
+	bool AudioPluginAudioProcessor::readTrackMachines(std::array<uint16_t, 16>& _machines)
+	{
+		return withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+		{
+			md::RamKitView kit;
+			_bridge.readKit(_memory, kit);
+			_machines = kit.machines;
+			return true;
+		});
 	}
 
 	juce::String AudioPluginAudioProcessor::getCurrentKitName()
