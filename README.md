@@ -4,7 +4,7 @@ A modified version of [gearmulator-md-mm](https://github.com/joelanders/gearmula
 by **joelanders**, which emulates the Elektron Machinedrum and Monomachine and is itself a fork
 of [Gearmulator](https://github.com/dsp56300/gearmulator) by The Usual Suspects. The emulation
 is their work. This fork adds **dark panels**, a **startup memory**, a **kit library**,
-**patterns you drag out as MIDI**, the **CLAP** format and **lower CPU use** at sample rates
+**patterns you drag out as MIDI**, **knobs you can automate**, the **CLAP** format and **lower CPU use** at sample rates
 other than 44.1 kHz.
 
 There are two plug-ins. Your DAW shows them as **MDMM-Metcha Machinedrum** and
@@ -33,8 +33,8 @@ Each one has a **light** and a **dark** panel. Switch between them with a right-
 
 ## What this fork changes
 
-Version 1.0.0, based on gearmulator-md-mm `2d661110`. Changes made in December 2026. Everything
-works on both machines.
+Version 1.0.1, based on gearmulator-md-mm `2d661110`. Changes made in December 2026. Everything
+works on both machines, except where it says otherwise.
 
 | Change | What it does |
 |---|---|
@@ -42,6 +42,10 @@ works on both machines.
 | Startup memory | New plug-in instances can start with your own kits, patterns, songs and globals instead of the factory memory. |
 | Kit library | Save kits under a name and load them in any project. |
 | Patterns as MIDI | Drag the current pattern out of the plug-in as a MIDI file. |
+| Automatable knobs | Turn a knob on the panel and your DAW sees it move, under its real name, such as "BD Decay". |
+| More on the display | Move the level and the tempo with the mouse. Double-click a control for its default value. |
+| Tempo sync | Choose Internal or External (DAW) in the right-click menu. |
+| Machinedrum LFO window | It takes the mouse on every track. |
 | CLAP | Built next to the VST3 and the standalone app. |
 | Less CPU | Cheaper resampling when the DAW does not run at 44.1 kHz. |
 | Smaller menus | The right-click menu and the settings window take less room. |
@@ -74,7 +78,20 @@ OS 1.32b.
 
 **Patterns as MIDI.** Open the **Pattern** view and drag the **MIDI** button to your DAW or to a
 folder. It exports the tracks that are not muted, or only the selected trigs. Parameter locks and
-slides are not exported.
+slides are not exported. Machinedrum tracks 1 to 16 use notes 36 to 51, the ones the plug-in plays
+its tracks with. Version 1.0.0 used other notes, so drag clips made with it again.
+
+**The mouse.** Drag a knob, or a control on the display:
+
+| Mouse | What it does |
+|---|---|
+| Ctrl + drag | Precise movement. |
+| Ctrl + wheel | One step at a time. |
+| Shift + drag in the TEMPO window | 0.1 bpm steps. |
+| Double click on the display | The control's default value: what the machine itself starts it with. |
+
+**Tempo sync.** In **Tempo sync**, **External (DAW)** makes the machine follow your DAW's tempo
+while it plays.
 
 ## CPU use
 
@@ -88,14 +105,14 @@ Machinedrum, share of one CPU core, median of 5 runs on Linux (GCC, no PGO):
 At 44.1 kHz the machine runs at its native rate and the output is bit-identical. At 48 kHz the
 largest difference in the output was 4.2e-7 (about -127 dB).
 
-On Windows, a profile-guided (PGO) build used 5.6 % less CPU time on the Machinedrum and 9.8 %
-less on the Monomachine than a normal build of the same code, with bit-identical output. Median of
-5 runs of the VST3 at 48 kHz on an i7-12700K, outside a DAW. PGO builds need your own firmware for
+On Windows, the profile-guided (PGO) build of 1.0.1 used 6.4 % less CPU time on the Machinedrum and
+7.0 % less on the Monomachine than the normal build of the same code, with bit-identical output.
+Median of 3 runs on an i7-12700K, outside a DAW. PGO builds need your own firmware for
 training and are made with `scripts/windows/build_mdmm_pgo.ps1`.
 
 ## Installing
 
-Download [version 1.0.0](https://github.com/inforlk/MDMM-Metcha/releases/tag/v1.0.0) for Windows x64.
+Download [version 1.0.1](https://github.com/inforlk/MDMM-Metcha/releases/tag/v1.0.1) for Windows x64.
 There are two files: the **PGO** one uses less CPU and sounds the same, so it is the recommended one.
 Close your DAW, copy the files here and scan for plug-ins again:
 
