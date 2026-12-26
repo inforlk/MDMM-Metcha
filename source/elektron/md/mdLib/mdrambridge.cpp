@@ -35,7 +35,8 @@ namespace md
 			0x8c, 0x90, 0x92, 0x93,
 			0x100150e,
 			64, 0x1008ca, 0x460, 0x10000a, 0x100008,
-			0x1120ca, 0x112179, 0xb2};
+			0x1120ca, 0x112179, 0xb2,
+			0x2818dd};
 
 		// Monomachine OS 1.32b. A pattern is one 0x1978-byte record, identical to its decoded SysEx dump. Trigs are
 		// 13 blocks of six big-endian 64-bit words; lock masks are 8 bytes per track with parameter p at bit (p & 7)
@@ -60,7 +61,8 @@ namespace md
 			0x270, 0, 0x425, 0,
 			0x2bda84,
 			128, 0x10059c, 0x2ba, 0x100028, 0x100023,
-			0x11629f, 0x1162a5, 0x108};
+			0x11629f, 0x1162a5, 0x108,
+			0x100007};
 
 		// The MM plays the length of the pattern it has loaded from three copies of it, which its scale setup sets with
 		// the record's.
@@ -814,6 +816,11 @@ namespace md
 				bytes[i] = _mem.read8(_addr + i);
 			return bytes;
 		}
+	}
+
+	int RamBridge::currentTrack(RamBridgeMemory& _mem) const
+	{
+		return std::min<int>(_mem.read8(m_layout.currentTrack), m_layout.tracks - 1);
 	}
 
 	int RamBridge::currentKit(RamBridgeMemory& _mem) const

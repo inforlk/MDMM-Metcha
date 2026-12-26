@@ -1,6 +1,7 @@
 #include "mdPluginProcessor.h"
 
 #include "mdController.h"
+#include "mdPanelDefaults.h"
 #include "mdPluginEditorState.h"
 #include "mdStandalonePlusDrivePersistence.h"
 #include "mdStorageImage.h"
@@ -1651,6 +1652,77 @@ namespace mdJucePlugin
 			names.add(file.getFileNameWithoutExtension());
 		names.sortNatural();
 		return names;
+	}
+
+	bool AudioPluginAudioProcessor::resetLcdControl(const lcdInteraction::State& _state, const md::FrontPanel& _panel,
+		const unsigned _target)
+	{
+		using lcdInteraction::SurfaceKind;
+		auto& controller = dynamic_cast<Controller&>(getController());
+		if((_state.activeEncoderMask >> _target & 1) == 0)
+			return false;
+		if(_target == lcdInteraction::g_tempoTarget)
+		{
+			controller.setTempo(panelDefaults::g_tempo);
+			return true;
+		}
+		int track = 0;
+		std::array<uint16_t, 16> machines{};
+		if(!withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+		{
+			md::RamKitView kit;
+			_bridge.readKit(_memory, kit);
+			machines = kit.machines;
+			track = _bridge.currentTrack(_memory);
+			return true;
+		}))
+			return false;
+		if(_target == lcdInteraction::g_levelTarget)
+			return controller.setTrackParameter(track, m_model == md::MachineModel::Monomachine
+				? md::automation::monomachine::Level : md::automation::machinedrum::Level, 0, panelDefaults::level(m_model));
+
+		const auto knob = static_cast<int>(_target);
+		const auto effect = [&](const int _effect, const std::array<uint8_t, 8>& _values)
+		{
+			controller.setMasterEffect(_effect, knob, _values[_target]);
+			return true;
+		};
+		switch(_state.surface)
+		{
+		case SurfaceKind::EditGrid:
+			if(const auto page = lcdInteraction::dataPage(_panel, m_model))
+			{
+				const auto machine = machines[static_cast<size_t>(track)];
+				if(m_model == md::MachineModel::Machinedrum && machine == panelDefaults::g_mdCtr8p && *page == 0)
+					return false;
+				return controller.setTrackParameter(track, static_cast<int>(*page), knob,
+					panelDefaults::parameter(m_model, machine, static_cast<int>(*page) * 8 + knob));
+			}
+			return false;
+		case SurfaceKind::Lfo:
+			// The last three are the routing page's LFO knobs.
+			if(knob >= 5)
+				return controller.setTrackParameter(track, 2, knob, panelDefaults::g_mdLfo[_target]);
+			controller.setLfoParameter(track, knob, knob == 0 ? track : panelDefaults::g_mdLfo[_target]);
+			return true;
+		case SurfaceKind::MasterFxEcho: return effect(0, panelDefaults::g_mdEcho);
+		case SurfaceKind::MasterFxReverb: return effect(1, panelDefaults::g_mdReverb);
+		case SurfaceKind::MasterFxEq: return effect(2, panelDefaults::g_mdEq);
+		case SurfaceKind::MasterFxDynamics: return effect(3, panelDefaults::g_mdDynamics);
+		case SurfaceKind::Tempo: break;
+		}
+		return false;
+	}
+
+	int AudioPluginAudioProcessor::getMachineTempo()
+	{
+		int tempo = 0;
+		(void)withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+		{
+			tempo = _bridge.readTempo(_memory);
+			return true;
+		});
+		return tempo;
 	}
 
 	bool AudioPluginAudioProcessor::readTrackMachines(std::array<uint16_t, 16>& _machines)

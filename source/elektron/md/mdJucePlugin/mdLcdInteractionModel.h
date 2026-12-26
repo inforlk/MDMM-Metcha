@@ -24,6 +24,7 @@ namespace mdJucePlugin::lcdInteraction
 		MasterFxReverb,
 		MasterFxEq,
 		MasterFxDynamics,
+		Tempo,
 	};
 
 	enum class LayoutKind : uint8_t
@@ -31,7 +32,13 @@ namespace mdJucePlugin::lcdInteraction
 		Standard,
 		Lfo,
 		MasterFx,
+		Tempo,
 	};
+
+	// Targets 0..7 are DATA ENTRY A..H. The level column stands beside the edit grid; the tempo window has one control.
+	inline constexpr unsigned g_levelTarget = 8;
+	inline constexpr unsigned g_tempoTarget = 9;
+	inline constexpr unsigned g_targetCount = 10;
 
 	struct NativeRect
 	{
@@ -50,7 +57,7 @@ namespace mdJucePlugin::lcdInteraction
 	{
 		SurfaceKind surface = SurfaceKind::EditGrid;
 		LayoutKind layout = LayoutKind::Standard;
-		uint8_t activeEncoderMask = 0;
+		uint16_t activeEncoderMask = 0;	// bit t = target t
 		uint64_t identityToken = 0;
 	};
 
@@ -68,7 +75,11 @@ namespace mdJucePlugin::lcdInteraction
 
 	NativeRect encoderRect(LayoutKind _layout, unsigned _encoderIndex);
 
-	// Returns the DATA ENTRY encoder index A=0 .. H=7. Bounds are half-open, so
+	// The data page an edit grid shows, by its page LED: MD synthesis, effects, routing = 0..2, MM 0..6. None where the
+	// LEDs do not name one page, as in the MM's MIDI sequencer.
+	std::optional<unsigned> dataPage(const md::FrontPanel& _panel, md::MachineModel _model);
+
+	// Returns the target. Bounds are half-open, so
 	// a point on a shared edge can never resolve to two fields.
 	std::optional<unsigned> hitTest(const State& _state, int _nativeX, int _nativeY);
 }

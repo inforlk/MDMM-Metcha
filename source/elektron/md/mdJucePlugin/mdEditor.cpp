@@ -103,6 +103,7 @@ namespace mdJucePlugin
 		// Arbitrary endless-knob value range; only per-move deltas are used.
 		constexpr float g_encoderRange = 100.0f;
 		constexpr int g_encoderBurstCap = 8;	// max ±1 events emitted per Change
+		constexpr float g_lcdClickTolerance = 4;	// pixels a press may move and still be a click
 		constexpr int g_presentationTimerId = 1;
 		constexpr int g_panelTimerId = 2;
 		constexpr int g_presentationTimerIntervalMilliseconds = 16;
@@ -484,6 +485,9 @@ namespace mdJucePlugin
 				if(!target)
 					return;
 				const auto mouse = juceRmlUi::helper::getMousePos(_event);
+				m_lcdPressMoved = false;
+				m_lcdDoublePress = false;
+				m_lcdPressPosition = mouse;
 				(void)m_lcdDragGesture.begin(*m_lcdInteractionState, *target,
 					mouse.x, mouse.y);
 				// RmlUi arms its drag source only after mousedown propagation completes.
@@ -498,6 +502,9 @@ namespace mdJucePlugin
 					return;
 				}
 				const auto mouse = juceRmlUi::helper::getMousePos(_event);
+				m_lcdPressMoved |= (mouse - m_lcdPressPosition).SquaredMagnitude() > g_lcdClickTolerance * g_lcdClickTolerance;
+				if(m_lcdDoublePress && !m_lcdPressMoved)
+					return;
 				const auto percent = getProcessor().getConfig().getIntValue(
 					"panelEncoderSpeedPercent", 100);
 				const auto base = getModel() == md::MachineModel::Monomachine ? 150.0 : 120.0;
@@ -506,9 +513,8 @@ namespace mdJucePlugin
 				const auto steps = m_lcdDragGesture.drag(*m_lcdInteractionState,
 					mouse.x, mouse.y,
 					std::max(1, percent) / base * modifier, g_encoderBurstCap);
-				if(const auto encoder = m_lcdDragGesture.encoder(); encoder && steps != 0)
-					emitEncoderSteps(static_cast<md::PanelEncoder>(
-						static_cast<unsigned>(md::PanelEncoder::DataEntryA) + *encoder), steps);
+				if(const auto target = m_lcdDragGesture.encoder(); target && steps != 0)
+					turnLcdTarget(*target, steps, juceRmlUi::helper::getKeyModShift(_event));
 				_event.StopPropagation();
 			});
 		juceRmlUi::EventListener::Add(m_lcdCanvas, Rml::EventId::Mousescroll,
@@ -527,9 +533,26 @@ namespace mdJucePlugin
 						g_encoderRange, _event),
 					g_encoderBurstCap);
 				if(steps != 0)
-					emitEncoderSteps(static_cast<md::PanelEncoder>(
-						static_cast<unsigned>(md::PanelEncoder::DataEntryA) + *target), steps);
+					turnLcdTarget(*target, steps, juceRmlUi::helper::getKeyModShift(_event));
 				_event.StopPropagation();
+			});
+		// RmlUi calls two quick presses in one place a double click, also when they drag. Only two that stay in place
+		// count here, so the value goes back when the second one is released.
+		juceRmlUi::EventListener::Add(m_lcdCanvas, Rml::EventId::Dblclick,
+			[this](Rml::Event& _event)
+			{
+				const auto target = lcdTargetAt(_event);
+				m_lcdDoublePress = target && m_lcdClickedTarget == target;
+			});
+		juceRmlUi::EventListener::Add(m_lcdCanvas, Rml::EventId::Mouseup,
+			[this](Rml::Event&)
+			{
+				const auto target = m_lcdPressMoved ? std::nullopt : m_lcdDragGesture.encoder();
+				if(target && m_lcdDoublePress && m_lcdInteractionState)
+					(void)dynamic_cast<AudioPluginAudioProcessor&>(getProcessor()).resetLcdControl(
+						*m_lcdInteractionState, m_frontPanelSnapshot, *target);
+				m_lcdClickedTarget = m_lcdDoublePress ? std::nullopt : target;
+				m_lcdDoublePress = false;
 			});
 		m_lcdCanvas->repaint();
 
@@ -538,6 +561,38 @@ namespace mdJucePlugin
 		startTimer(g_presentationTimerId,
 			g_presentationTimerIntervalMilliseconds);
 		startTimer(g_panelTimerId, g_panelTimerIntervalMilliseconds);
+	}
+
+	void Editor::turnLcdTarget(const unsigned _target, const int _steps, const bool _fine)
+	{
+		if(_target < 8)
+		{
+			emitEncoderSteps(static_cast<md::PanelEncoder>(
+				static_cast<unsigned>(md::PanelEncoder::DataEntryA) + _target), _steps);
+			return;
+		}
+		if(_target == lcdInteraction::g_tempoTarget)
+		{
+			if(!_fine)
+			{
+				// The knob that sets the tempo on the panel, a bpm per step.
+				emitEncoderSteps(getModel() == md::MachineModel::Monomachine ? md::PanelEncoder::Level
+					: md::PanelEncoder::SoundSelection, _steps);
+				return;
+			}
+			// Shift: a tenth of a bpm per step. The machine takes a moment to act on a tempo, so steps that follow
+			// each other count on from the last one sent.
+			const auto now = juce::Time::getMillisecondCounter();
+			if(m_lcdFineTempo == 0 || now - m_lcdFineTempoMs > 500)
+				m_lcdFineTempo = (dynamic_cast<AudioPluginAudioProcessor&>(getProcessor()).getMachineTempo() * 10 + 12) / 24;
+			m_lcdFineTempoMs = now;
+			if(m_lcdFineTempo == 0)
+				return;
+			m_lcdFineTempo = std::clamp(m_lcdFineTempo + _steps, 300, 3000);
+			m_controller.setTempo((m_lcdFineTempo * 24 + 5) / 10);
+			return;
+		}
+		emitEncoderSteps(md::PanelEncoder::Level, _steps);
 	}
 
 	void Editor::updateLcdInteractionState()

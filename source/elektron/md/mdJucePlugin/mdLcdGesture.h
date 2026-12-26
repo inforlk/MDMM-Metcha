@@ -37,7 +37,7 @@ namespace mdJucePlugin::lcdInteraction
 		bool begin(const State& _state, const unsigned _encoder,
 			const double _mouseX, const double _mouseY)
 		{
-			if(_encoder >= 8 || (_state.activeEncoderMask & (1u << _encoder)) == 0)
+			if(_encoder >= g_targetCount || (_state.activeEncoderMask & (1u << _encoder)) == 0)
 				return false;
 			m_encoder = _encoder;
 			m_identity = _state.identityToken;

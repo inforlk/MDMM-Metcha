@@ -616,6 +616,38 @@ int main()
 				"painted boundary drag did not emit its displayed encoder");
 		}
 
+		processor.getConfig().setValue(mdJucePlugin::PixelPerfectPanel::configKey, false);
+		editor->applyPixelPerfectPanel();
+		// Level and tempo turn the panel's own knobs.
+		const auto exerciseKnob = [&](const LayoutKind layout, const unsigned target, const md::PanelEncoder encoder,
+			const std::string& label)
+		{
+			mdJucePlugin::EditorIdentityTestAccess::installSurface(*editor, State{layout == LayoutKind::Tempo
+				? SurfaceKind::Tempo : SurfaceKind::EditGrid, layout, static_cast<uint16_t>(1u << target), 77});
+			const auto point = encoderCenter(canvas, layout, target);
+			instrumentation.reset();
+			context.ProcessMouseMove(point.x, point.y, 0);
+			context.ProcessMouseButtonDown(0, 0);
+			context.ProcessMouseMove(point.x, point.y - 30, 0);
+			context.ProcessMouseButtonUp(0, 0);
+			require(requireOnlyEncoderInput(instrumentation, model, static_cast<unsigned>(encoder), label) != 0,
+				label + " ignored the drag");
+			// Two clicks in place, the second with a shaking hand, turn nothing and leave no gesture.
+			context.ProcessMouseMove(point.x + 10, point.y, 0);
+			instrumentation.reset();
+			for(const auto shake : {0, 2})
+			{
+				context.ProcessMouseButtonDown(0, 0);
+				context.ProcessMouseMove(point.x + 10, point.y - shake, 0);
+				context.ProcessMouseButtonUp(0, 0);
+			}
+			requireNoPanelInput(instrumentation, label + " double click");
+			require(!mdJucePlugin::EditorIdentityTestAccess::dragActive(*editor), label + " double click left a gesture");
+		};
+		exerciseKnob(LayoutKind::Standard, g_levelTarget, md::PanelEncoder::Level, "level");
+		exerciseKnob(LayoutKind::Tempo, g_tempoTarget, model == md::MachineModel::Monomachine
+			? md::PanelEncoder::Level : md::PanelEncoder::SoundSelection, "tempo");
+
 		std::printf("%s LcdEditorPointerTest: PASS\n", product);
 		return 0;
 	}

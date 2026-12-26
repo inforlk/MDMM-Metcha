@@ -621,6 +621,30 @@ namespace mdJucePlugin
 		sendMidiEvent(sysexEvent(md::midiProtocol::setTempo(m_model, _bpmTimes24)));
 	}
 
+	void Controller::setLfoParameter(const int _track, const int _parameter, const int _value)
+	{
+		sendMidiEvent(sysexEvent(md::midiProtocol::setLfoParameter(_track, _parameter, _value)));
+	}
+
+	void Controller::setMasterEffect(const int _effect, const int _parameter, const int _value)
+	{
+		sendMidiEvent(sysexEvent(md::midiProtocol::setMasterEffect(_effect, _parameter, _value)));
+	}
+
+	bool Controller::setTrackParameter(const int _track, const int _page, const int _index, const int _value)
+	{
+		const auto& parameters = findSynthParam(static_cast<uint8_t>(_track), static_cast<uint8_t>(_page),
+			static_cast<uint8_t>(_index));
+		for(auto* const parameter : parameters)
+		{
+			// The machine reports no CC for knobs in the MD's LFO window, so an equal value here may be out of date.
+			if(parameter->getUnnormalizedValue() == _value)
+				sendParameterChange(*parameter, _value, pluginLib::Parameter::Origin::Ui);
+			parameter->setUnnormalizedValueNotifyingHost(_value, pluginLib::Parameter::Origin::Ui);
+		}
+		return !parameters.empty();
+	}
+
 	void Controller::assignMachine(const int _track, const int _machine)
 	{
 		if(_track < 0 || _track > 15 || _machine < 0 || _machine > 255)

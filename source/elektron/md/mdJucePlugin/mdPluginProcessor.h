@@ -2,10 +2,12 @@
 
 #include "jucePluginEditorLib/pluginProcessor.h"
 #include "mdComputerKeyboard.h"
+#include "mdLcdInteractionModel.h"
 #include "mdPanelMidiService.h"
 #include "mdLib/mdtypes.h"
 #include "synthLib/performanceReport.h"
 
+#include <array>
 #include <atomic>
 #include <memory>
 #include <optional>
@@ -78,6 +80,10 @@ namespace mdJucePlugin
 		bool isKitLibraryReady();	// the machine runs the firmware whose kit format is known, and is not busy
 		const juce::File& getKitFolder() const { return m_kitFolder; }
 		juce::StringArray getKits() const;
+		// Gives the control under an LCD target its default value. False where that is not known.
+		bool resetLcdControl(const lcdInteraction::State& _state, const md::FrontPanel& _panel, unsigned _target);
+		// The tempo the machine runs at, bpm x 24; 0 while it is not known.
+		int getMachineTempo();
 		// The machine id on each track. False while the machine starts or is busy, or for an OS without known addresses.
 		bool readTrackMachines(std::array<uint16_t, 16>& _machines);
 		juce::String getCurrentKitName();

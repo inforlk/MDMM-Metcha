@@ -55,6 +55,20 @@ namespace md::midiProtocol
 		return { 0x00, 0x20, 0x3c, product, 0x00, 0x61, high, low };
 	}
 
+	// Machinedrum manual, Appendix C: 0x62 sets one parameter of a track's LFO, 0x5D to 0x60 one of the master echo,
+	// reverb, EQ and dynamics.
+	constexpr SysexBody setLfoParameter(const int _track, const int _parameter, const int _value)
+	{
+		return { 0x00, 0x20, 0x3c, 0x02, 0x00, 0x62,
+			static_cast<uint8_t>(std::clamp(_track, 0, 15) << 3 | (_parameter & 7)), static_cast<uint8_t>(_value & 0x7f) };
+	}
+
+	constexpr SysexBody setMasterEffect(const int _effect, const int _parameter, const int _value)
+	{
+		return { 0x00, 0x20, 0x3c, 0x02, 0x00, static_cast<uint8_t>(0x5d + std::clamp(_effect, 0, 3)),
+			static_cast<uint8_t>(_parameter & 7), static_cast<uint8_t>(_value & 0x7f) };
+	}
+
 	using AssignMachineBody = std::array<uint8_t, 10>;
 
 	// Command 0x5B ASSIGN MACHINE, which rebuilds the track's voice; writing a machine id into the working kit does

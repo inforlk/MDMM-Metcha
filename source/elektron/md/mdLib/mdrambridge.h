@@ -76,6 +76,7 @@ namespace md
 		// The slot of the eight global settings in use, TEMPO IN in the first of them (0 internal, 1 external) and the
 		// distance to the next one's.
 		uint32_t currentGlobal, globalTempoIn, globalStride;
+		uint32_t currentTrack;	// the track the panel edits
 	};
 
 	// The trig masks beside the plain trigs. The MM has no accent.
@@ -262,6 +263,7 @@ namespace md
 		// Kit records: _kit is a stored one, readLiveKit() the one playing, unsaved edits included. Writing a stored
 		// kit is not heard until the machine loads it (midiProtocol::loadKit).
 		int currentKit(RamBridgeMemory& _mem) const;
+		int currentTrack(RamBridgeMemory& _mem) const;
 		std::vector<uint8_t> readLiveKit(RamBridgeMemory& _mem) const;
 		std::vector<uint8_t> readStoredKit(RamBridgeMemory& _mem, int _kit) const;
 		bool writeStoredKit(RamBridgeMemory& _mem, int _kit, const std::vector<uint8_t>& _record) const;

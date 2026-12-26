@@ -15,7 +15,9 @@ namespace mdJucePlugin::lcdInteraction
 		// two firmware versions accepted by RomLoader (MD 1.63 and MM 1.32b).
 		// They were collected through ordinary front-panel input and contain no
 		// firmware bytes, memory addresses, or disassembly-derived state.
-		constexpr uint64_t g_mdOs163LfoHeader = 0x4bfd96d3fb63c803ull;
+		// The title is "LFO 01-BD": only its first part is the same for every track. A meter moves to its left.
+		constexpr NativeRect g_mdLfoTitle{6, 0, 56, 9};
+		constexpr uint64_t g_mdOs163LfoHeader = 0x19e46f58df668ea5ull;
 		constexpr std::array<std::pair<uint64_t, SurfaceKind>, 4>
 			g_mdOs163MasterFxHeaders{{
 				{0x11ab18b99c193931ull, SurfaceKind::MasterFxEcho},
@@ -23,6 +25,11 @@ namespace mdJucePlugin::lcdInteraction
 				{0x9a7f117b7a583819ull, SurfaceKind::MasterFxEq},
 				{0x751748c08e8fa95dull, SurfaceKind::MasterFxDynamics},
 			}};
+		constexpr NativeRect g_tempoTitle{33, 13, 64, 10};
+		constexpr uint64_t g_mdTempoTitle = 0xdebab47352f10a16ull;
+		constexpr uint64_t g_mmTempoTitle = 0x85528112f0d4bddeull;
+		constexpr NativeRect g_levelLabel{31, 1, 16, 7};
+		constexpr uint64_t g_levelLabelInk = 0x9fdba24e907d63b9ull;
 		constexpr uint64_t g_mdOs163Ctr8pLabels = 0x519d0ad13d054c45ull;
 
 		// Keep page LEDs and mode LEDs that change DATA ENTRY routing in screen
@@ -102,6 +109,21 @@ namespace mdJucePlugin::lcdInteraction
 			return (_panel.getLedBankRaw(0x22)
 					& (g_mdDataPageMask | g_mdPatternSongModeMask)) == 0xf0
 				&& (_panel.getLedBankRaw(0x23) & g_mdRecordMask) == 0x10;
+		}
+
+		uint64_t rectFingerprint(const md::FrontPanel& _panel, const NativeRect& _rect)
+		{
+			uint64_t hash = g_fnvOffset;
+			for(int y = _rect.y; y < _rect.y + _rect.height; ++y)
+				for(int x = _rect.x; x < _rect.x + _rect.width; ++x)
+					addHashByte(hash, _panel.getLcdPixel(static_cast<unsigned>(x), static_cast<unsigned>(y)) ? 1u : 0u);
+			return hash;
+		}
+
+		uint16_t levelTarget(const md::FrontPanel& _panel)
+		{
+			return rectFingerprint(_panel, g_levelLabel) == g_levelLabelInk
+				? static_cast<uint16_t>(1u << g_levelTarget) : uint16_t{0};
 		}
 
 		uint64_t lcdHeaderFingerprint(const md::FrontPanel& _panel,
@@ -219,6 +241,10 @@ namespace mdJucePlugin::lcdInteraction
 
 	NativeRect encoderRect(const LayoutKind _layout, const unsigned _encoderIndex)
 	{
+		if(_layout == LayoutKind::Standard && _encoderIndex == g_levelTarget)
+			return {31, 0, 17, 32};
+		if(_layout == LayoutKind::Tempo && _encoderIndex == g_tempoTarget)
+			return {31, 12, 67, 40};
 		if(_encoderIndex >= 8)
 			throw std::out_of_range("LCD encoder index");
 		const auto column = static_cast<int>(_encoderIndex % 4);
@@ -231,6 +257,8 @@ namespace mdJucePlugin::lcdInteraction
 			return {9 + 24 * column, row == 0 ? 9 : 34, 24, row == 0 ? 25 : 26};
 		case LayoutKind::MasterFx:
 			return {5 + 21 * column, 20 + 20 * row, 21, 20};
+		case LayoutKind::Tempo:
+			break;
 		}
 		throw std::logic_error("unknown LCD layout");
 	}
@@ -242,10 +270,14 @@ namespace mdJucePlugin::lcdInteraction
 			return std::nullopt;
 
 		const auto identity = panelIdentity(_panel, _model);
+		if(rectFingerprint(_panel, g_tempoTitle)
+			== (_model == md::MachineModel::Monomachine ? g_mmTempoTitle : g_mdTempoTitle))
+			return State{SurfaceKind::Tempo, LayoutKind::Tempo, static_cast<uint16_t>(1u << g_tempoTarget),
+				identityToken(SurfaceKind::Tempo, 0)};
 		if(_model == md::MachineModel::Machinedrum
 			&& mdOverlayPanelContext(_panel))
 		{
-			if(lcdHeaderFingerprint(_panel, 9) == g_mdOs163LfoHeader)
+			if(rectFingerprint(_panel, g_mdLfoTitle) == g_mdOs163LfoHeader)
 			{
 				const auto mask = occupancy(_panel, LayoutKind::Lfo);
 				if(mask == 0xff)
@@ -271,7 +303,7 @@ namespace mdJucePlugin::lcdInteraction
 		{
 			// MULTI ENV exposes the four top-row ADSR controls. PORT/TUNE and
 			// the lower graph are status/visual content, not qualified A-H cells.
-			constexpr uint8_t mask = 0x0f;
+			const auto mask = static_cast<uint16_t>(0x0f | levelTarget(_panel));
 			return State{SurfaceKind::EditGrid, LayoutKind::Standard, mask,
 				identityToken(SurfaceKind::EditGrid, identity,
 					standardLabelFingerprint(_panel))};
@@ -292,8 +324,25 @@ namespace mdJucePlugin::lcdInteraction
 
 		if(mask == 0)
 			return std::nullopt;
-		return State{SurfaceKind::EditGrid, LayoutKind::Standard, mask,
+		return State{SurfaceKind::EditGrid, LayoutKind::Standard, static_cast<uint16_t>(mask | levelTarget(_panel)),
 			identityToken(SurfaceKind::EditGrid, identity, labels)};
+	}
+
+	std::optional<unsigned> dataPage(const md::FrontPanel& _panel, const md::MachineModel _model)
+	{
+		const bool monomachine = _model == md::MachineModel::Monomachine;
+		std::optional<unsigned> result;
+		for(unsigned page = 0; page < (monomachine ? 7u : 3u); ++page)
+		{
+			const auto bank = static_cast<uint8_t>(!monomachine ? 0x22 : page < 4 ? 0x25 : 0x26);
+			const auto bit = !monomachine ? 7 - page : page < 4 ? 4 + page : page - 4;
+			if((_panel.getLedBankRaw(bank) >> bit & 1) != 0)
+				continue;	// active low
+			if(result)
+				return std::nullopt;
+			result = page;
+		}
+		return result;
 	}
 
 	bool classificationLedsChanged(const md::FrontPanel& _before,
@@ -325,7 +374,7 @@ namespace mdJucePlugin::lcdInteraction
 			|| _nativeX >= static_cast<int>(md::FrontPanel::g_lcdWidth)
 			|| _nativeY >= static_cast<int>(md::FrontPanel::g_lcdHeight))
 			return std::nullopt;
-		for(unsigned index = 0; index < 8; ++index)
+		for(unsigned index = 0; index < g_targetCount; ++index)
 			if((_state.activeEncoderMask & (1u << index)) != 0
 				&& encoderRect(_state.layout, index).contains(_nativeX, _nativeY))
 				return index;

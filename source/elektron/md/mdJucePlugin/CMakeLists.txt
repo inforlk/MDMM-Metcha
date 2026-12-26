@@ -36,6 +36,7 @@ set(SOURCES
 	mdProductSkinPolicy.h
 	mdProductSkins.h
 	mdMachineTable.cpp mdMachineTable.h
+	mdPanelDefaults.cpp mdPanelDefaults.h
 	mdPatternMidi.cpp mdPatternMidi.h
 	mdSequencerModel.cpp mdSequencerModel.h
 	mdSequencerView.cpp mdSequencerView.h
@@ -436,6 +437,12 @@ if(BUILD_TESTING)
 	add_test(NAME mdKnobAutomationFirmwareTest COMMAND mdKnobAutomationFirmwareTest)
 	set_tests_properties(mdKnobAutomationFirmwareTest PROPERTIES
 		LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 300)
+
+	add_md_automation_firmware_test(mdPanelResetFirmwareTest
+		mdPanelResetFirmwareTest.cpp)
+	add_test(NAME mdPanelResetFirmwareTest COMMAND mdPanelResetFirmwareTest)
+	set_tests_properties(mdPanelResetFirmwareTest PROPERTIES
+		LABELS "Integration;FirmwareTest;LcdInteraction" SKIP_RETURN_CODE 77 TIMEOUT 300)
 
 	add_md_automation_firmware_test(mdProgramChangeFirmwareTest
 		mdProgramChangeFirmwareTest.cpp)

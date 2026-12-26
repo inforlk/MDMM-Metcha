@@ -135,6 +135,8 @@ namespace mdJucePlugin
 		bool refreshFrontPanelState(double _nowMilliseconds);
 		md::MachineModel getModel() const;
 		void createLcd();
+		// Turns the knob behind an LCD target. _fine: the tempo by tenths.
+		void turnLcdTarget(unsigned _target, int _steps, bool _fine);
 		void updateLcdInteractionState();
 		std::optional<unsigned> lcdTargetAt(const Rml::Event& _event) const;
 		void updateLcdHover(const Rml::Event& _event);
@@ -253,6 +255,12 @@ namespace mdJucePlugin
 		std::optional<unsigned> m_lcdHoverEncoder;
 		std::optional<unsigned> m_lcdWheelEncoder;
 		lcdInteraction::DragGesture m_lcdDragGesture;
+		Rml::Vector2f m_lcdPressPosition;
+		bool m_lcdPressMoved = false;
+		bool m_lcdDoublePress = false;
+		std::optional<unsigned> m_lcdClickedTarget;
+		int m_lcdFineTempo = 0;	// tenths of a bpm
+		uint32_t m_lcdFineTempoMs = 0;
 		lcdInteraction::DetentAccumulator m_lcdWheelAccumulator;
 		FrontPanelLedPresentation m_ledPresentation;
 		bool m_ledsChanged = true;

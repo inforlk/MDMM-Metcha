@@ -87,6 +87,11 @@ namespace mdJucePlugin
 		void loadKit(int _kit);
 		// Makes the machine act on a slot of global settings as it is stored now.
 		void loadGlobal(int _slot);
+		// The MD's LFO window and master effects, which have no plug-in parameters. _effect: echo, reverb, EQ, dynamics.
+		void setLfoParameter(int _track, int _parameter, int _value);
+		void setMasterEffect(int _effect, int _parameter, int _value);
+		// Sets a track's parameter as the user's own edit: the machine and the host both get it.
+		bool setTrackParameter(int _track, int _page, int _index, int _value);
 		// Sets the tempo the sequencer runs at, bpm x 24 (SET TEMPO).
 		void setTempo(int _bpmTimes24);
 		// Puts a machine on a track as the panel does (ASSIGN MACHINE), keeping the MD's effects and routing.
