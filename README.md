@@ -91,7 +91,7 @@ its tracks with. Version 1.0.0 used other notes, so drag clips made with it agai
 | Double click on the display | The control's default value: what the machine itself starts it with. |
 
 **Tempo sync.** In **Tempo sync**, **External (DAW)** makes the machine follow your DAW's tempo
-while it plays.
+while it plays. Back on **Internal**, it stays at the DAW's last tempo.
 
 ## CPU use
 
@@ -107,7 +107,7 @@ largest difference in the output was 4.2e-7 (about -127 dB).
 
 On Windows, the profile-guided (PGO) build of 1.0.1 used 6.4 % less CPU time on the Machinedrum and
 7.0 % less on the Monomachine than the normal build of the same code, with bit-identical output.
-Median of 3 runs on an i7-12700K, outside a DAW. PGO builds need your own firmware for
+Median of 3 runs of the VST3 at 48 kHz on an i7-12700K, with a DAW open in the background. PGO builds need your own firmware for
 training and are made with `scripts/windows/build_mdmm_pgo.ps1`.
 
 ## Installing
