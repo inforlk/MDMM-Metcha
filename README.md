@@ -1,3 +1,7 @@
+> [!IMPORTANT]
+> **This project continues in [MDMM](https://github.com/inforlk/MDMM).** New versions, from 1.0.5 on, are published
+> there: [download the latest one](https://github.com/inforlk/MDMM/releases/latest). Versions 1.0.0 to 1.0.4 stay here.
+
 # MDMM-Metcha: Machinedrum and Monomachine plug-ins
 
 A modified version of [gearmulator-md-mm](https://github.com/joelanders/gearmulator-md-mm)
